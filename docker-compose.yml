@@ -2,6 +2,7 @@
 services:
   backend:
     image: ${BACKEND_IMAGE:-switchyard-backend:latest}
+    restart: unless-stopped
     volumes:
       - ./backend/switchyard.db:/app/switchyard.db
       - /var/run/docker.sock:/var/run/docker.sock
@@ -25,6 +26,7 @@ services:
 
   frontend:
     image: ${FRONTEND_IMAGE:-switchyard-frontend:latest}
+    restart: unless-stopped
     environment:
       SWITCHYARD_API_BASE: ${FRONTEND_API_BASE:-}
       SWITCHYARD_WS_BASE: ${FRONTEND_WS_BASE:-}
@@ -35,6 +37,7 @@ services:
 
   caddy:
     image: caddy:2.8-alpine
+    restart: unless-stopped
     command:
       - caddy
       - run
