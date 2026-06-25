@@ -10,7 +10,6 @@ import { Dialog } from 'primeng/dialog';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
-import { MenuModule } from 'primeng/menu';
 import { ProgressSpinner } from 'primeng/progressspinner';
 import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
@@ -18,7 +17,6 @@ import { Textarea } from 'primeng/textarea';
 import { Toolbar } from 'primeng/toolbar';
 import { Tooltip } from 'primeng/tooltip';
 import { Subscription } from 'rxjs';
-import { MenuItem } from 'primeng/api';
 
 import { Service, ServiceEnvironment, EnvironmentStatus, ServiceActivity, RuntimeKind, HealthCheckMode } from '../../core/models/service.model';
 import { ApiService, UpdateServicePayload, CreateServicePayload, SystemStatsPayload } from '../../core/services/api.service';
@@ -47,7 +45,6 @@ import { ServiceMetadataModalComponent } from '../../shared/components/service-m
     FloatLabel,
     InputText,
     Message,
-    MenuModule,
     MonacoYamlEditorComponent,
     ProgressSpinner,
     SelectButton,
@@ -90,6 +87,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
   metadataModal = signal<string | null>(null);
   envConfigModal = signal<{ serviceId: string; environmentId: string } | null>(null);
   stopProdModal = signal<{ serviceId: string; environmentLabel: string } | null>(null);
+  userPanelOpen = signal(false);
   wsStatus = signal<'connecting' | 'open' | 'closed' | 'error'>('connecting');
   wsStatusMessage = signal<string | null>(null);
   private errorTimer: ReturnType<typeof setTimeout> | null = null;
@@ -103,13 +101,6 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     draining: { label: 'Draining', className: 'status-draining' },
     unknown: { label: 'Unknown', className: 'status-unknown' },
   };
-  readonly userMenuItems: MenuItem[] = [
-    {
-      label: 'Logout',
-      icon: 'pi pi-sign-out',
-      command: () => this.logout(),
-    },
-  ];
   readonly themeOptions = [
     { label: 'Light', value: 'light' as const },
     { label: 'Dark', value: 'dark' as const },
@@ -535,12 +526,21 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
   }
 
   logout() {
+    this.userPanelOpen.set(false);
     this.auth.logout();
     this.router.navigate(['/login']);
   }
 
   setTheme(theme: 'light' | 'dark') {
     this.theme.setTheme(theme);
+  }
+
+  toggleUserPanel() {
+    this.userPanelOpen.set(!this.userPanelOpen());
+  }
+
+  closeUserPanel() {
+    this.userPanelOpen.set(false);
   }
 
   trackById(_index: number, svc: Service) {

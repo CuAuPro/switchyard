@@ -19,35 +19,51 @@
           tooltipPosition="bottom"
           aria-label="Control link status"
         ></span>
-        <p-selectbutton
-          class="theme-switch"
-          [ngModel]="theme.theme()"
-          [options]="themeOptions"
-          optionLabel="label"
-          optionValue="value"
-          (onChange)="setTheme($event.value)"
-        />
         @if (isOperator()) {
           <button pButton type="button" icon="pi pi-plus" label="New app" (click)="openCreatePanel()"></button>
         }
-        <button
-          pButton
-          type="button"
-          severity="secondary"
-          [text]="true"
-          class="user-trigger"
-          (click)="userMenu.toggle($event)"
-          aria-haspopup="true"
-          aria-controls="user-menu"
-        >
-          <p-avatar [label]="userInitials()" shape="circle" styleClass="user-avatar" />
-          <span class="user-meta">
-            <strong>{{ auth.name() || 'anonymous' }}</strong>
-            <small>{{ auth.role() }}</small>
-          </span>
-          <span class="pi pi-chevron-down"></span>
-        </button>
-        <p-menu #userMenu id="user-menu" [model]="userMenuItems" [popup]="true" />
+        <div class="user-panel-wrap">
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            [text]="true"
+            class="user-trigger"
+            (click)="toggleUserPanel()"
+            aria-haspopup="true"
+            aria-expanded="{{ userPanelOpen() }}"
+          >
+            <p-avatar [label]="userInitials()" shape="circle" styleClass="user-avatar" />
+            <span class="user-meta">
+              <strong>{{ auth.name() || 'anonymous' }}</strong>
+              <small>{{ auth.role() }}</small>
+            </span>
+            <span class="pi pi-chevron-down"></span>
+          </button>
+
+          @if (userPanelOpen()) {
+            <div class="user-panel surface-card">
+              <div class="user-panel-head">
+                <strong>{{ auth.name() || 'anonymous' }}</strong>
+                <small>{{ auth.role() }}</small>
+              </div>
+
+              <div class="user-panel-section">
+                <span class="user-panel-label">Theme</span>
+                <p-selectbutton
+                  class="theme-switch"
+                  [ngModel]="theme.theme()"
+                  [options]="themeOptions"
+                  optionLabel="label"
+                  optionValue="value"
+                  (onChange)="setTheme($event.value)"
+                />
+              </div>
+
+              <button pButton type="button" severity="secondary" [outlined]="true" icon="pi pi-sign-out" label="Logout" (click)="logout()"></button>
+            </div>
+          }
+        </div>
       </div>
     </ng-template>
   </p-toolbar>

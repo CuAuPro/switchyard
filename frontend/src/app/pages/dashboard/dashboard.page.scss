@@ -94,6 +94,10 @@
   display: inline-flex;
 }
 
+.user-panel-wrap {
+  position: relative;
+}
+
 .user-trigger {
   display: inline-flex;
   align-items: center;
@@ -116,6 +120,45 @@
     text-transform: capitalize;
     color: var(--app-muted);
   }
+}
+
+.user-panel {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  z-index: 20;
+  min-width: 17rem;
+  padding: 0.95rem;
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.user-panel-head {
+  display: grid;
+  gap: 0.15rem;
+
+  strong {
+    color: var(--app-text);
+    font-size: 0.95rem;
+  }
+
+  small {
+    color: var(--app-muted);
+    text-transform: capitalize;
+  }
+}
+
+.user-panel-section {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.user-panel-label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--app-muted);
 }
 
 :host ::ng-deep .user-avatar {
@@ -396,9 +439,8 @@
 }
 
 .image-project-block dd {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .env-actions {
