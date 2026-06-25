@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { from, tap } from 'rxjs';
 
 import { appEnv } from '../config/app-env';
@@ -29,17 +30,26 @@ type StoredSession = {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly storageKey = 'switchyard_session';
+  private readonly loginPath = '/login';
+  private readonly loginApiPath = '/api/auth/login';
   private profileLoaded = false;
 
   token = signal<string | null>(null);
   role = signal<Role | null>(null);
   name = signal<string | null>(null);
 
-  constructor() {
+  constructor(private router: Router) {
     const apiHost = appEnv.apiBaseUrl.replace(/\/api$/, '');
     client.setConfig({
       baseUrl: apiHost,
       auth: () => this.token() ?? undefined,
+    });
+    client.interceptors.error.use((error, response, request) => {
+      if (response?.status === 401 && this.shouldHandleUnauthorized(request)) {
+        void this.handleUnauthorized();
+      }
+
+      return error;
     });
 
     const session = this.getStoredSession();
@@ -114,5 +124,23 @@ export class AuthService {
 
   private persistSession(session: StoredSession) {
     localStorage.setItem(this.storageKey, JSON.stringify(session));
+  }
+
+  private shouldHandleUnauthorized(request: Request) {
+    if (!this.token()) {
+      return false;
+    }
+
+    const path = new URL(request.url).pathname;
+    if (path.endsWith(this.loginApiPath)) {
+      return false;
+    }
+
+    return this.router.url !== this.loginPath;
+  }
+
+  private async handleUnauthorized() {
+    this.logout();
+    await this.router.navigate([this.loginPath]);
   }
 }
