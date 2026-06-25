@@ -10,12 +10,34 @@
 
 .fieldset-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: minmax(0, 1.8fr) minmax(14rem, 0.7fr);
   gap: 1rem;
+}
+
+.fieldset-grid-stacked {
+  grid-template-columns: 1fr;
+}
+
+.field-span-full {
+  grid-column: 1 / -1;
+}
+
+:host ::ng-deep p-floatlabel,
+:host ::ng-deep p-password,
+:host ::ng-deep .p-password,
+:host ::ng-deep .p-inputtext,
+:host ::ng-deep .p-inputtextarea {
+  width: 100%;
 }
 
 .hint {
   margin: 0.75rem 0 0;
   font-size: 0.86rem;
   color: #64748b;
+}
+
+@media (max-width: 900px) {
+  .fieldset-grid {
+    grid-template-columns: 1fr;
+  }
 }

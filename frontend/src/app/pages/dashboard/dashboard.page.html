@@ -355,7 +355,7 @@
                     [modal]="true"
                     [draggable]="false"
                     [resizable]="false"
-                    [style]="{ width: 'min(44rem, calc(100vw - 2rem))' }"
+                    [style]="{ width: 'min(62rem, calc(100vw - 2rem))' }"
                     (visibleChange)="!$event && closeEnvConfigModal()"
                   >
                     <ng-template #header>
@@ -379,12 +379,12 @@
                           <label [for]="'docker-image-' + env.id">Docker image</label>
                         </p-floatlabel>
 
-                        <p-floatlabel variant="on">
+                        <p-floatlabel variant="on" class="field-span-full">
                           <input pInputText [attr.id]="'app-port-' + env.id" type="number" formControlName="appPort" />
                           <label [for]="'app-port-' + env.id">Ingress APP_PORT</label>
                         </p-floatlabel>
                       } @else {
-                        <p-floatlabel variant="on">
+                        <p-floatlabel variant="on" class="field-span-full">
                           <input pInputText [attr.id]="'compose-project-' + env.id" formControlName="composeProjectName" readonly />
                           <label [for]="'compose-project-' + env.id">Compose project name</label>
                         </p-floatlabel>

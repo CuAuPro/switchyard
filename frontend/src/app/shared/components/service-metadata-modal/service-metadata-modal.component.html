@@ -5,7 +5,7 @@
   [dismissableMask]="true"
   [draggable]="false"
   [resizable]="false"
-  [style]="{ width: 'min(42rem, calc(100vw - 2rem))' }"
+  [style]="{ width: 'min(64rem, calc(100vw - 2rem))' }"
   (visibleChange)="!$event && close()"
 >
   <ng-template #header>
@@ -31,13 +31,13 @@
     </p-floatlabel>
 
     <p-fieldset legend="Optional metadata" [toggleable]="true">
-      <div class="fieldset-grid">
-        <p-floatlabel variant="on">
+      <div class="fieldset-grid fieldset-grid-stacked">
+        <p-floatlabel variant="on" class="field-span-full">
           <input pInputText inputId="repository-url" formControlName="repositoryUrl" />
           <label for="repository-url">Repository URL</label>
         </p-floatlabel>
 
-        <p-floatlabel variant="on">
+        <p-floatlabel variant="on" class="field-span-full">
           <input pInputText inputId="health-endpoint" formControlName="healthEndpoint" />
           <label for="health-endpoint">Health endpoint</label>
         </p-floatlabel>
@@ -45,18 +45,18 @@
     </p-fieldset>
 
     <p-fieldset legend="Registry credentials" [toggleable]="true">
-      <div class="fieldset-grid">
-        <p-floatlabel variant="on">
+      <div class="fieldset-grid fieldset-grid-stacked">
+        <p-floatlabel variant="on" class="field-span-full">
           <input pInputText inputId="registry-host" formControlName="registryHost" />
           <label for="registry-host">Registry host</label>
         </p-floatlabel>
 
-        <p-floatlabel variant="on">
+        <p-floatlabel variant="on" class="field-span-full">
           <input pInputText inputId="registry-user" formControlName="registryUsername" />
           <label for="registry-user">Registry username</label>
         </p-floatlabel>
 
-        <p-floatlabel variant="on">
+        <p-floatlabel variant="on" class="field-span-full">
           <input pInputText inputId="registry-pass" type="password" formControlName="registryPassword" autocomplete="new-password" />
           <label for="registry-pass">Registry password or token</label>
         </p-floatlabel>

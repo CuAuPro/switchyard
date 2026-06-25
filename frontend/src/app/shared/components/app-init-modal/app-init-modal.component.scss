@@ -23,7 +23,7 @@
 .field-grid,
 .fieldset-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(12rem, 0.75fr);
+  grid-template-columns: minmax(0, 1.9fr) minmax(14rem, 0.65fr);
   gap: 1rem;
 }
 
@@ -49,6 +49,10 @@
 }
 
 :host ::ng-deep p-floatlabel,
+:host ::ng-deep p-password,
+:host ::ng-deep .p-password,
+:host ::ng-deep .p-inputtext,
+:host ::ng-deep .p-inputtextarea,
 :host ::ng-deep app-monaco-yaml-editor {
   width: 100%;
 }
