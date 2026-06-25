@@ -1,0 +1,63 @@
+:host {
+  display: block;
+}
+
+.dialog-heading {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+
+  .eyebrow {
+    margin: 0 0 0.4rem;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-size: 0.72rem;
+    color: #475569;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.45rem;
+  }
+
+  p {
+    margin: 0.4rem 0 0;
+    color: #475569;
+  }
+}
+
+.init-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.runtime-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.field-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.field-grid,
+.fieldset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.compose-editor {
+  min-height: 18rem;
+  font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}

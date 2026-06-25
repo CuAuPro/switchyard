@@ -1,13 +1,19 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { ButtonModule } from 'primeng/button';
+import { Dialog } from 'primeng/dialog';
+import { Fieldset } from 'primeng/fieldset';
+import { FloatLabel } from 'primeng/floatlabel';
+import { InputText } from 'primeng/inputtext';
+import { Message } from 'primeng/message';
 
 import { Service } from '../../../core/models/service.model';
 
 @Component({
   selector: 'app-service-metadata-modal',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, ButtonModule, Dialog, Fieldset, FloatLabel, InputText, Message],
   templateUrl: './service-metadata-modal.component.html',
   styleUrl: './service-metadata-modal.component.scss',
 })
@@ -22,12 +28,15 @@ export class ServiceMetadataModalComponent {
   @Output() submitted = new EventEmitter<void>();
 
   get title() {
-    return this.service ? `Service metadata · ${this.service.name}` : 'Service metadata';
+    return this.service ? `Service metadata - ${this.service.name}` : 'Service metadata';
   }
 
   get submitLabel() {
-    if (!this.canEdit) return 'Stop both slots to edit';
-    return this.saving ? 'Saving…' : 'Save details';
+    if (!this.canEdit) {
+      return 'Stop both slots to edit';
+    }
+
+    return this.saving ? 'Saving...' : 'Save details';
   }
 
   get submitDisabled() {
@@ -39,7 +48,10 @@ export class ServiceMetadataModalComponent {
   }
 
   submit() {
-    if (this.submitDisabled) return;
+    if (this.submitDisabled) {
+      return;
+    }
+
     this.submitted.emit();
   }
 }

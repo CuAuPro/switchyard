@@ -1,41 +1,72 @@
 <div class="setup-shell">
-  <section class="brand-panel">
-    <div class="glow"></div>
+  <section class="brand-panel surface-card">
+    <span class="panel-kicker">Initial Control Plane Setup</span>
     <h1>Switchyard</h1>
-    <p>Initialize the control plane before the first deployment.</p>
-    <ul>
-      <li>Create the first administrator account</li>
-      <li>Remove the need for seeded default credentials</li>
-      <li>Start routing changes from the dashboard immediately</li>
-    </ul>
+    <p>Create the first administrator account and remove the need for any seeded default user.</p>
+
+    <div class="feature-list">
+      <div>
+        <strong>Secure first boot</strong>
+        <span>The system stays locked until an operator explicitly creates the initial account.</span>
+      </div>
+      <div>
+        <strong>No static seed credentials</strong>
+        <span>Bootstrap once through the UI and use normal authentication flows after that.</span>
+      </div>
+      <div>
+        <strong>Immediate access</strong>
+        <span>Successful setup signs the new admin in and opens the dashboard directly.</span>
+      </div>
+    </div>
   </section>
 
-  <form class="setup-card" [formGroup]="setupForm" (ngSubmit)="submit()">
-    <header>
-      <h2>First-run setup</h2>
-      <p>Create the initial administrator account for this Switchyard instance.</p>
-    </header>
+  <p-card class="setup-card surface-card">
+    <ng-template #header>
+      <div class="card-head">
+        <span class="pi pi-user-plus"></span>
+        <div>
+          <h2>First-run setup</h2>
+          <p>Create the initial administrator account for this Switchyard instance.</p>
+        </div>
+      </div>
+    </ng-template>
 
-    <label>
-      <span>Name</span>
-      <input formControlName="name" type="text" placeholder="Switchyard Admin" />
-    </label>
+    <form class="form-shell" [formGroup]="setupForm" (ngSubmit)="submit()">
+      <p-floatlabel variant="on">
+        <input pInputText inputId="setup-name" formControlName="name" type="text" />
+        <label for="setup-name">Admin name</label>
+      </p-floatlabel>
 
-    <label>
-      <span>Email</span>
-      <input formControlName="email" type="email" placeholder="admin@switchyard.dev" />
-    </label>
+      <p-floatlabel variant="on">
+        <input pInputText inputId="setup-email" formControlName="email" type="email" />
+        <label for="setup-email">Admin email</label>
+      </p-floatlabel>
 
-    <label>
-      <span>Password</span>
-      <input formControlName="password" type="password" placeholder="........" />
-    </label>
+      <p-floatlabel variant="on">
+        <p-password inputId="setup-password" formControlName="password" [feedback]="false" [toggleMask]="true" [fluid]="true" />
+        <label for="setup-password">Password</label>
+      </p-floatlabel>
 
-    <button type="submit" [disabled]="setupForm.invalid || loading">
-      <span *ngIf="!loading">Create admin account</span>
-      <span *ngIf="loading">Initializing...</span>
-    </button>
+      @if (error) {
+        <p-message severity="error" icon="pi pi-times-circle">
+          {{ error }}
+        </p-message>
+      }
 
-    <div class="error" *ngIf="error">{{ error }}</div>
-  </form>
+      <button
+        pButton
+        type="submit"
+        class="submit-button"
+        label="{{ loading ? 'Initializing...' : 'Create admin account' }}"
+        icon="pi pi-check"
+        [loading]="loading"
+        [disabled]="setupForm.invalid || loading"
+      ></button>
+    </form>
+
+    <ng-template #footer>
+      <p-divider />
+      <p class="footer-note">This runs only once. Future access uses the normal login screen.</p>
+    </ng-template>
+  </p-card>
 </div>

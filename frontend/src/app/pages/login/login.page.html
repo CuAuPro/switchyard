@@ -1,37 +1,74 @@
 <div class="login-shell">
-  <section class="brand-panel">
-    <div class="glow"></div>
+  <section class="brand-panel surface-card">
+    <span class="panel-kicker">Enterprise Rollout Control</span>
     <h1>Switchyard</h1>
-    <p>Blue/green routing made predictable.</p>
-    <ul>
-      <li>Visualize slot health in real time</li>
-      <li>Trigger Docker image rollouts with a click</li>
-      <li>Switch active traffic safely</li>
-    </ul>
+    <p>Blue/green orchestration for Docker and Compose with routing, health visibility, and controlled traffic moves.</p>
+
+    <div class="feature-list">
+      <div>
+        <strong>Realtime posture</strong>
+        <span>Track slot health and container state without leaving the dashboard.</span>
+      </div>
+      <div>
+        <strong>Safe switching</strong>
+        <span>Promote a standby slot only when the target runtime is actually available.</span>
+      </div>
+      <div>
+        <strong>Compact operations</strong>
+        <span>Configure images, compose stacks, metadata, and routing from one control surface.</span>
+      </div>
+    </div>
   </section>
 
-  <form class="login-card" [formGroup]="loginForm" (ngSubmit)="submit()">
-    <header>
-      <h2>Welcome back</h2>
-      <p>Authenticate to continue orchestration.</p>
-    </header>
+  <p-card class="login-card surface-card">
+    <ng-template #header>
+      <div class="card-head">
+        <span class="pi pi-lock"></span>
+        <div>
+          <h2>Operator sign in</h2>
+          <p>Authenticate to continue orchestration.</p>
+        </div>
+      </div>
+    </ng-template>
 
-    <div class="info" *ngIf="info">{{ info }}</div>
+    <form class="form-shell" [formGroup]="loginForm" (ngSubmit)="submit()">
+      @if (info) {
+        <p-message severity="warn" icon="pi pi-clock">
+          {{ info }}
+        </p-message>
+      }
 
-    <label>
-      <span>Email</span>
-      <input formControlName="email" type="email" placeholder="admin@switchyard.dev" />
-    </label>
+      <p-floatlabel variant="on">
+        <input pInputText inputId="login-email" formControlName="email" type="email" />
+        <label for="login-email">Email</label>
+      </p-floatlabel>
 
-    <label>
-      <span>Password</span>
-      <input formControlName="password" type="password" placeholder="........" />
-    </label>
+      <p-floatlabel variant="on">
+        <p-password inputId="login-password" formControlName="password" [feedback]="false" [toggleMask]="true" [fluid]="true" />
+        <label for="login-password">Password</label>
+      </p-floatlabel>
 
-    <button type="submit" [disabled]="loginForm.invalid || loading">
-      <span *ngIf="!loading">Sign in</span>
-      <span *ngIf="loading">Signing in...</span>
-    </button>
-    <div class="error" *ngIf="error">{{ error }}</div>
-  </form>
+      @if (error) {
+        <p-message severity="error" icon="pi pi-times-circle">
+          {{ error }}
+        </p-message>
+      }
+
+      <button
+        pButton
+        type="submit"
+        class="submit-button"
+        label="{{ loading ? 'Signing in...' : 'Sign in' }}"
+        icon="pi pi-arrow-right"
+        iconPos="right"
+        [loading]="loading"
+        [disabled]="loginForm.invalid || loading"
+      ></button>
+    </form>
+
+    <ng-template #footer>
+      <p-divider />
+      <p class="footer-note">Session expiration returns you here automatically and clears the stored token.</p>
+    </ng-template>
+  </p-card>
 </div>

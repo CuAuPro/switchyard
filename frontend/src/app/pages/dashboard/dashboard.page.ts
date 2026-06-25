@@ -3,6 +3,17 @@ import { Component, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { ButtonModule } from 'primeng/button';
+import { Card } from 'primeng/card';
+import { Dialog } from 'primeng/dialog';
+import { FloatLabel } from 'primeng/floatlabel';
+import { InputText } from 'primeng/inputtext';
+import { Message } from 'primeng/message';
+import { ProgressSpinner } from 'primeng/progressspinner';
+import { Tag } from 'primeng/tag';
+import { Textarea } from 'primeng/textarea';
+import { Toolbar } from 'primeng/toolbar';
+import { Tooltip } from 'primeng/tooltip';
 import { Subscription } from 'rxjs';
 
 import { Service, ServiceEnvironment, EnvironmentStatus, ServiceActivity, RuntimeKind } from '../../core/models/service.model';
@@ -12,12 +23,29 @@ import { RealtimeService } from '../../core/services/realtime.service';
 import { RealtimeEvent } from '../../core/models/events.model';
 import { SnackbarService, SnackbarVariant } from '../../core/services/snackbar.service';
 import { appEnv } from '../../core/config/app-env';
+import { AppInitModalComponent } from '../../shared/components/app-init-modal/app-init-modal.component';
 import { ServiceMetadataModalComponent } from '../../shared/components/service-metadata-modal/service-metadata-modal.component';
 
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, ServiceMetadataModalComponent],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    AppInitModalComponent,
+    ButtonModule,
+    Card,
+    Dialog,
+    FloatLabel,
+    InputText,
+    Message,
+    ProgressSpinner,
+    ServiceMetadataModalComponent,
+    Tag,
+    Textarea,
+    Toolbar,
+    Tooltip,
+  ],
   templateUrl: './dashboard.page.html',
   styleUrl: './dashboard.page.scss',
 })
@@ -491,6 +519,30 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
 
   statusClass(status: EnvironmentStatus) {
     return this.statusStyles[status]?.className ?? 'status-unknown';
+  }
+
+  statusSeverity(status: EnvironmentStatus) {
+    if (status === 'healthy') return 'success';
+    if (status === 'degraded') return 'warn';
+    if (status === 'unhealthy') return 'danger';
+    if (status === 'draining') return 'info';
+    return 'secondary';
+  }
+
+  wsSeverity() {
+    if (this.wsStatus() === 'open') return 'success';
+    if (this.wsStatus() === 'connecting') return 'warn';
+    return 'danger';
+  }
+
+  slotRoleSeverity(env: ServiceEnvironment) {
+    return env.isActive ? 'success' : 'warn';
+  }
+
+  containerStateSeverity(state: 'running' | 'stopped' | 'missing') {
+    if (state === 'running') return 'success';
+    if (state === 'stopped') return 'warn';
+    return 'danger';
   }
 
   openCreatePanel() {

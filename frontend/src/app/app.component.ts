@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { Message } from 'primeng/message';
 
 import { AuthService } from './core/services/auth.service';
 import { SetupService } from './core/services/setup.service';
@@ -8,7 +9,7 @@ import { SnackbarContainerComponent } from './shared/components/snackbar-contain
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, SnackbarContainerComponent],
+  imports: [RouterOutlet, SnackbarContainerComponent, Message],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
 })

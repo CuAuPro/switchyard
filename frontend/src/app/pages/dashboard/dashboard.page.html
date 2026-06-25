@@ -1,75 +1,108 @@
 <div class="dashboard">
-  <header class="top-nav">
-    <div class="brand">
-      <span class="eyebrow">Switchyard Command Deck</span>
-      <h1>Blue/Green Traffic Orchestrator</h1>
-      <p>Controlled rollouts, health-aware routing, and operator-grade visibility.</p>
-    </div>
-    <div class="actions">
-      <span class="user-status" [title]="wsStatusMessage() || ('Control link: ' + (wsStatus() | titlecase))">
-        <span class="status-led" [class.open]="wsStatus() === 'open'" [class.error]="wsStatus() === 'error' || wsStatus() === 'closed'"></span>
-        <span>{{ auth.name() || 'anonymous' }} · {{ auth.role() }}</span>
-      </span>
-      <button *ngIf="isOperator()" type="button" class="ghost" (click)="openCreatePanel()">Init new app</button>
-      <button type="button" (click)="logout()">Logout</button>
-    </div>
-  </header>
+  <p-toolbar class="top-nav surface-card">
+    <ng-template #start>
+      <div class="brand">
+        <span class="eyebrow">Switchyard Control Plane</span>
+        <h1>Blue/Green Traffic Orchestrator</h1>
+        <p>Controlled rollouts, health-aware routing, and operator-grade visibility.</p>
+      </div>
+    </ng-template>
+
+    <ng-template #end>
+      <div class="toolbar-actions">
+        <p-tag
+          [severity]="wsSeverity()"
+          [value]="auth.name() || 'anonymous'"
+          [icon]="wsStatus() === 'open' ? 'pi pi-circle-fill' : 'pi pi-exclamation-circle'"
+          [pTooltip]="wsStatusMessage() || ('Control link: ' + wsStatus())"
+          tooltipPosition="bottom"
+        />
+        <span class="role-label">{{ auth.role() }}</span>
+        @if (isOperator()) {
+          <button pButton type="button" icon="pi pi-plus" label="Init new app" (click)="openCreatePanel()"></button>
+        }
+        <button pButton type="button" severity="secondary" [outlined]="true" icon="pi pi-sign-out" label="Logout" (click)="logout()"></button>
+      </div>
+    </ng-template>
+  </p-toolbar>
 
   <section class="content">
-    <div class="loading-state" *ngIf="loading()">
-      <p>Loading services...</p>
-    </div>
-
-    @if (!loading()) {
+    @if (loading()) {
+      <div class="loading-state surface-card">
+        <p-progressspinner strokeWidth="4" />
+        <p>Loading services...</p>
+      </div>
+    } @else {
       @if (error()) {
-        <div class="error">{{ error() }}</div>
+        <p-message severity="error" icon="pi pi-times-circle">
+          {{ error() }}
+        </p-message>
       }
 
-      <section class="system-stats-panel">
-        <header>
-          <h3>System stats</h3>
-          <div class="panel-actions">
-            <button type="button" class="ghost" (click)="toggleSystemStats()">
-              {{ systemStatsCollapsed() ? 'Show containers' : 'Hide containers' }}
-            </button>
-            <button type="button" class="ghost" (click)="loadSystemStats(true)" [disabled]="systemStatsLoading()">
-              {{ systemStatsLoading() ? 'Refreshing…' : 'Refresh' }}
-            </button>
+      <p-card class="surface-card">
+        <ng-template #header>
+          <div class="section-head">
+            <div>
+              <span class="section-kicker">Host Telemetry</span>
+              <h2>System stats</h2>
+            </div>
+            <div class="inline-actions">
+              <button
+                pButton
+                type="button"
+                severity="secondary"
+                [text]="true"
+                [label]="systemStatsCollapsed() ? 'Show containers' : 'Hide containers'"
+                (click)="toggleSystemStats()"
+              ></button>
+              <button
+                pButton
+                type="button"
+                severity="secondary"
+                [outlined]="true"
+                icon="pi pi-refresh"
+                [label]="systemStatsLoading() ? 'Refreshing...' : 'Refresh'"
+                [loading]="systemStatsLoading()"
+                (click)="loadSystemStats(true)"
+              ></button>
+            </div>
           </div>
-        </header>
+        </ng-template>
 
         @if (systemStatsError()) {
-          <p class="error">{{ systemStatsError() }}</p>
+          <p-message severity="warn" icon="pi pi-exclamation-triangle">
+            {{ systemStatsError() }}
+          </p-message>
         }
 
         @if (systemStats(); as stats) {
           <div class="stats-grid">
-            <article>
+            <article class="stat-tile">
               <span>CPU</span>
               <strong>{{ formatPercent(stats.host.cpu.usagePercent) }}</strong>
-              <small>load: {{ stats.host.cpu.loadAverage.oneMinute.toFixed(2) }} / {{ stats.host.cpu.loadAverage.fiveMinutes.toFixed(2) }}</small>
+              <small>load {{ stats.host.cpu.loadAverage.oneMinute.toFixed(2) }} / {{ stats.host.cpu.loadAverage.fiveMinutes.toFixed(2) }}</small>
             </article>
-            <article>
+            <article class="stat-tile">
               <span>Memory</span>
               <strong>{{ formatPercent(stats.host.memory.usagePercent) }}</strong>
               <small>{{ formatBytes(stats.host.memory.usedBytes) }} / {{ formatBytes(stats.host.memory.totalBytes) }}</small>
             </article>
-            <article>
+            <article class="stat-tile">
               <span>Disk</span>
               <strong>
                 {{ stats.host.disk.usedBytes && stats.host.disk.totalBytes ? formatPercent((stats.host.disk.usedBytes / stats.host.disk.totalBytes) * 100) : 'n/a' }}
               </strong>
               <small>{{ formatBytes(stats.host.disk.usedBytes) }} / {{ formatBytes(stats.host.disk.totalBytes) }}</small>
             </article>
-            <article>
+            <article class="stat-tile">
               <span>Host</span>
               <strong>{{ stats.host.hostname }}</strong>
-              <small>{{ stats.host.platform }} · up {{ formatUptime(stats.host.uptimeSeconds) }}</small>
+              <small>{{ stats.host.platform }} - up {{ formatUptime(stats.host.uptimeSeconds) }}</small>
             </article>
           </div>
 
           @if (!systemStatsCollapsed()) {
-            <div class="container-stats-table">
+            <div class="container-table">
               <table>
                 <thead>
                   <tr>
@@ -85,12 +118,10 @@
                     <tr>
                       <td>
                         <strong>{{ container.serviceName }}</strong>
-                        <small>{{ container.environmentLabel }} · {{ container.containerName }}</small>
+                        <small>{{ container.environmentLabel }} - {{ container.containerName }}</small>
                       </td>
                       <td>
-                        <span class="status-chip" [ngClass]="containerStateClass(container.state)">
-                          {{ container.state }}
-                        </span>
+                        <p-tag [severity]="containerStateSeverity(container.state)" [value]="container.state"></p-tag>
                       </td>
                       <td>{{ formatPercent(container.cpuPercent) }}</td>
                       <td>
@@ -109,454 +140,385 @@
             </div>
           }
         }
-      </section>
+      </p-card>
 
-      @if (createPanelOpen()) {
-        <section class="empty-state">
-          <div>
-            <h2>{{ services().length === 0 ? 'Register your first service' : 'Initialize a new app' }}</h2>
-            <p>
-              Use the prebuilt sample image: <code>cuaupro/switchyard-sample:latest</code> (no local build required).
-              Provide the image tag and internal <code>APP_PORT</code>. Switchyard will reserve host ports for slot-a/slot-b
-              automatically and configure Caddy routing.
-            </p>
-          </div>
-          <form class="create-service-form" [formGroup]="createServiceForm" (ngSubmit)="registerService()">
-            <label class="select-field">
-              Runtime
-              <select formControlName="runtimeKind" (change)="onCreateRuntimeChange()">
-                <option value="docker">Docker container</option>
-                <option value="docker-compose">Docker Compose project</option>
-              </select>
-            </label>
-            @if (createServiceForm.get('runtimeKind')?.value === 'docker') {
-              <label>
-                Service name
-                <input formControlName="name" placeholder="sample-api" (input)="onCreateNameInput()" />
-              </label>
-            } @else {
-              <p class="inline-hint">
-                Public names come from the YAML service names. Switchyard uses the compose project name as its internal stack id.
-              </p>
-            }
-            <label>
-              Description
-              <input formControlName="description" placeholder="Optional summary" />
-            </label>
-            @if (createServiceForm.get('runtimeKind')?.value === 'docker-compose') {
-              <p class="inline-hint">
-                Compose mode requires the Docker Compose v2 plugin on the host and a shared
-                <code>DOCKER_NETWORK</code> so Switchyard can forward subdomains to the compose services defined in the YAML.
-              </p>
-            }
-            @if (createServiceForm.get('runtimeKind')?.value === 'docker') {
-              <label>
-                Docker image
-                <input formControlName="dockerImage" placeholder="cuaupro/switchyard-sample:latest" />
-              </label>
-            } @else {
-              <label>
-                Compose project name (optional)
-                <input formControlName="composeProjectName" placeholder="my-app" (input)="onCreateComposeIdentityChange()" />
-              </label>
-              <label>
-                docker-compose.yaml
-                <textarea
-                  class="compose-editor"
-                  formControlName="composeYaml"
-                  rows="12"
-                  spellcheck="false"
-                  placeholder="services:&#10;  app1:&#10;    image: cuaupro/switchyard-sample:latest&#10;    expose:&#10;      - &quot;4000&quot;&#10;  app2:&#10;    image: cuaupro/switchyard-sample:latest&#10;    expose:&#10;      - &quot;4001&quot;"
-                ></textarea>
-              </label>
-            }
-            @if (createServiceForm.get('runtimeKind')?.value === 'docker') {
-              <label>
-                APP_PORT on the ingress service
-                <input
-                  type="number"
-                  formControlName="appPort"
-                  placeholder="4000"
-                />
-              </label>
-            }
-            <details class="form-section" [open]="createAdvancedOpen()" (toggle)="createAdvancedOpen.set($any($event.target).open)">
-              <summary>Advanced</summary>
-              <label>
-                Health endpoint (optional)
-                <input formControlName="healthEndpoint" placeholder="/healthz or https://app/health" />
-              </label>
-              <label>
-                Extra env vars (optional)
-                <textarea
-                  formControlName="envVarsText"
-                  rows="4"
-                  placeholder="FEATURE_X=true&#10;LOG_LEVEL=debug"
-                ></textarea>
-              </label>
-            </details>
-            <details class="form-section" [open]="createMetaOpen()" (toggle)="createMetaOpen.set($any($event.target).open)">
-              <summary>Optional metadata</summary>
-              <label>
-                Repository URL
-                <input formControlName="repositoryUrl" placeholder="https://github.com/org/repo" />
-              </label>
-            </details>
-            <details class="form-section" [open]="createRegistryOpen()" (toggle)="createRegistryOpen.set($any($event.target).open)">
-              <summary>Registry credentials</summary>
-              <label>
-                Image registry host (optional)
-                <input formControlName="registryHost" placeholder="docker.io or fra.ocir.io" />
-              </label>
-              <label>
-                Registry username (optional)
-                <input formControlName="registryUsername" placeholder="tenant/user" />
-              </label>
-              <label>
-                Registry password/token (optional)
-                <input type="password" formControlName="registryPassword" placeholder="Only needed for private images" />
-              </label>
-            </details>
-            <div class="create-actions">
-              <button type="submit" [disabled]="createServiceForm.invalid || creating()">
-                {{ creating() ? 'Registering...' : 'Create service' }}
-              </button>
-              <button type="button" class="ghost" (click)="closeCreatePanel()" [disabled]="creating()">
-                Cancel
-              </button>
-            </div>
-          </form>
-        </section>
-      }
-
-      @if (services().length === 0 && !createPanelOpen()) {
-        <section class="empty-state">
-          <div>
+      @if (services().length === 0) {
+        <p-card class="surface-card empty-card">
+          <div class="empty-state">
             <h2>No apps yet</h2>
-            <p>Create your first app to initialize slot-a/slot-b.</p>
+            <p>Create your first app to provision slot-a and slot-b.</p>
+            @if (isOperator()) {
+              <button pButton type="button" icon="pi pi-plus" label="Init new app" (click)="openCreatePanel()"></button>
+            }
           </div>
-        </section>
+        </p-card>
       }
 
-      @if (services().length > 0) {
-        @for (service of services(); track trackById($index, service)) {
-          <article class="service-card">
-            <header class="service-head">
+      @for (service of services(); track trackById($index, service)) {
+        <p-card class="service-card surface-card">
+          <ng-template #header>
+            <div class="service-head">
               <div>
+                <span class="section-kicker">Application</span>
                 <h2>{{ service.name }}</h2>
                 <p>{{ service.description || 'No description provided.' }}</p>
               </div>
               <div class="service-head-actions">
                 <div class="env-pills">
                   @for (env of orderedEnvironments(service); track env.id) {
-                    <span class="env-pill" [class.active]="env.isActive">
+                    <div class="env-pill" [class.active]="env.isActive">
                       <strong>{{ slotName(env) }}</strong>
-                      <span class="role-badge" [class.prod]="env.isActive" [class.staging]="!env.isActive">
-                        {{ slotRole(env) }}
-                      </span>
-                      <span
-                        class="status-chip"
-                        [ngClass]="[statusClass(env.status), isEnvPulsing(env.id) ? 'health-pulse' : '']"
-                      >
-                        {{ statusLabel(env.status) }}
-                      </span>
-                    </span>
+                      <p-tag [severity]="slotRoleSeverity(env)" [value]="slotRole(env)"></p-tag>
+                      <p-tag
+                        [severity]="statusSeverity(env.status)"
+                        [value]="statusLabel(env.status)"
+                        [styleClass]="isEnvPulsing(env.id) ? 'health-pulse' : ''"
+                      ></p-tag>
+                    </div>
                   }
                 </div>
-                <button type="button" class="ghost" (click)="toggleServiceCard(service.id)">
-                  {{ isServiceCollapsed(service.id) ? 'Expand app' : 'Collapse app' }}
-                </button>
+                <button
+                  pButton
+                  type="button"
+                  severity="secondary"
+                  [text]="true"
+                  [label]="isServiceCollapsed(service.id) ? 'Expand app' : 'Collapse app'"
+                  (click)="toggleServiceCard(service.id)"
+                ></button>
               </div>
-            </header>
+            </div>
+          </ng-template>
 
-            @if (!isServiceCollapsed(service.id)) {
-              <section class="service-toolbar" *ngIf="isOperator()">
-                <div>
-                  <p class="hint">Stop both slots to edit metadata.</p>
-                </div>
-                <div class="toolbar-actions">
+          @if (!isServiceCollapsed(service.id)) {
+            @if (isOperator()) {
+              <div class="service-toolbar">
+                <p-message severity="secondary" icon="pi pi-lock">
+                  Stop both slots to edit runtime metadata.
+                </p-message>
+                <div class="inline-actions">
                   <button
+                    pButton
                     type="button"
+                    icon="pi pi-cog"
+                    label="Edit metadata"
+                    [disabled]="!canEditService(service)"
+                    [pTooltip]="serviceEditTooltip(service)"
+                    tooltipPosition="top"
                     (click)="openMetadataModal(service.id)"
-                    [title]="serviceEditTooltip(service)"
-                  >
-                    Edit metadata
-                  </button>
+                  ></button>
                   <button
+                    pButton
                     type="button"
-                    class="ghost danger"
+                    severity="danger"
+                    [outlined]="true"
+                    icon="pi pi-trash"
+                    [label]="deleting() ? 'Removing...' : 'Delete service'"
+                    [loading]="deleting()"
                     (click)="deleteService(service)"
-                    [disabled]="deleting()"
-                  >
-                    {{ deleting() ? 'Removing…' : 'Delete service' }}
-                  </button>
+                  ></button>
                 </div>
-              </section>
-
-              <div class="env-grid">
-                @for (env of orderedEnvironments(service); track env.id) {
-                  <section class="env-card" [class.active]="env.isActive">
-                    <header class="env-head">
-                      <div>
-                        <h4>{{ slotName(env) }}</h4>
-                        <span class="role-badge" [class.prod]="env.isActive" [class.staging]="!env.isActive">
-                          {{ slotRole(env) }}
-                        </span>
-                        <span class="state-chip" [class.running]="env.containerState === 'running'">
-                          {{ env.containerState === 'running' ? 'Container running' : 'Container stopped' }}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        class="ghost"
-                        (click)="switchTraffic(service, env.label)"
-                        [disabled]="!isOperator() || env.isActive || !canRouteTraffic(env)"
-                        [title]="routeTooltip(env)"
-                      >
-                        @if (env.isActive) {
-                          Active slot
-                        } @else {
-                          Route traffic here
-                        }
-                      </button>
-                    </header>
-
-                    <dl class="env-meta">
-                      <div>
-                        <dt>Host port</dt>
-                        <dd>{{ env.hostPort ?? '—' }}</dd>
-                      </div>
-                      <div>
-                        <dt>App port</dt>
-                        <dd>{{ env.runtimeKind === 'docker-compose' ? 'YAML-defined' : (env.appPort ?? '—') }}</dd>
-                      </div>
-                      <div>
-                        <dt>Target URL</dt>
-                        <dd>
-                          @if (env.runtimeKind === 'docker-compose' && env.composeRoutes?.length) {
-                            @for (route of env.composeRoutes; track route.serviceName) {
-                              <div>
-                                <a [href]="composeRouteUrl(route.serviceName, env)" target="_blank" rel="noopener noreferrer">
-                                  {{ composeRouteLabel(route.serviceName, env) }}
-                                </a>
-                              </div>
-                            }
-                            <small>{{ env.targetUrl }}</small>
-                          } @else {
-                            <a [href]="routeUrl(service, env)" target="_blank" rel="noopener noreferrer">
-                              {{ routeLabel(service, env) }}
-                            </a>
-                            <small>{{ env.targetUrl }}</small>
-                          }
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Docker image</dt>
-                        <dd>{{ env.runtimeKind === 'docker-compose' ? runtimeKindLabel(env.runtimeKind) : (env.dockerImage || 'not set') }}</dd>
-                      </div>
-                      @if (env.runtimeKind === 'docker-compose') {
-                        <div>
-                          <dt>Published services</dt>
-                          <dd>{{ env.composeRoutes?.length || 0 }}</dd>
-                        </div>
-                        <div>
-                          <dt>Compose project</dt>
-                          <dd>{{ env.composeProjectName || 'auto-generated' }}</dd>
-                        </div>
-                      }
-                    </dl>
-
-                    <div class="env-actions" *ngIf="isOperator()">
-                      <button
-                        type="button"
-                        (click)="startEnvironment(service, env)"
-                        [disabled]="!canStart(env) || isEnvToggling(env.id) || !isOperator()"
-                        [title]="startTooltip(env)"
-                      >
-                        <span class="button-spinner" *ngIf="isEnvToggling(env.id) && canStart(env)" aria-hidden="true"></span>
-                        {{ isEnvToggling(env.id) && canStart(env) ? 'Starting…' : 'Start' }}
-                      </button>
-                      <button
-                        type="button"
-                        class="ghost"
-                        (click)="stopEnvironment(service, env)"
-                        [disabled]="!canStop(env) || isEnvToggling(env.id) || !isOperator()"
-                        [title]="stopTooltip(env)"
-                      >
-                        <span class="button-spinner" *ngIf="isEnvToggling(env.id) && canStop(env)" aria-hidden="true"></span>
-                        {{ isEnvToggling(env.id) && canStop(env) ? 'Stopping…' : 'Stop' }}
-                      </button>
-                      <button
-                        type="button"
-                        class="ghost"
-                        (click)="openEnvConfigModal(service, env)"
-                        [disabled]="!canEdit(env) || !isOperator()"
-                        [title]="canEdit(env) ? '' : 'Stop slot before opening configuration'"
-                      >
-                        Configure
-                      </button>
-                    </div>
-
-                    @if (isEnvConfigModalOpen(service, env)) {
-                      <div class="confirm-modal-backdrop" (click)="closeEnvConfigModal()">
-                        <section class="config-modal" (click)="$event.stopPropagation()">
-                          <header>
-                            <p class="eyebrow">Configure</p>
-                            <h3>{{ service.name }} · {{ slotName(env) }}</h3>
-                            <p>Runtime definition is fixed after init. Only supported mutable fields are shown here.</p>
-                          </header>
-                          <form
-                            class="env-config"
-                            [formGroup]="envForms.get(env.id)!"
-                            (ngSubmit)="updateEnvironment(service, env)"
-                          >
-                            <label class="select-field">
-                              Runtime
-                              <select formControlName="runtimeKind" [disabled]="true">
-                                <option value="docker">Docker container</option>
-                                <option value="docker-compose">Docker Compose project</option>
-                              </select>
-                            </label>
-                            @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker-compose') {
-                              <p class="inline-hint">
-                                Switchyard will start the full compose project and route traffic to the compose services on
-                                the shared Docker network.
-                              </p>
-                            }
-                            @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker') {
-                              <label>
-                                Docker image
-                                <input formControlName="dockerImage" readonly />
-                              </label>
-                            } @else {
-                              <label>
-                                Compose project name
-                                <input formControlName="composeProjectName" readonly />
-                              </label>
-                              <label>
-                                docker-compose.yaml
-                                <textarea
-                                  class="compose-editor"
-                                  formControlName="composeYaml"
-                                  rows="12"
-                                  spellcheck="false"
-                                  readonly
-                                ></textarea>
-                              </label>
-                            }
-                            @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker') {
-                              <label>
-                                APP_PORT (ingress target)
-                                <input type="number" formControlName="appPort" placeholder="4000" />
-                              </label>
-                            }
-                            <label>
-                              Extra env vars (KEY=VALUE per line)
-                              <textarea
-                                formControlName="envVarsText"
-                                rows="4"
-                                placeholder="FEATURE_X=true&#10;LOG_LEVEL=debug"
-                              ></textarea>
-                            </label>
-                            <footer class="env-config-footer">
-                              <button
-                                type="submit"
-                                [disabled]="!isOperator() || envForms.get(env.id)?.invalid || isEnvSaving(env.id)"
-                              >
-                                {{ isEnvSaving(env.id) ? 'Saving…' : 'Save config' }}
-                              </button>
-                              <button
-                                type="button"
-                                class="ghost danger"
-                                (click)="removeEnvironment(service, env)"
-                                [disabled]="!canRemove(env) || isEnvToggling(env.id) || !isOperator()"
-                                [title]="removeTooltip(env)"
-                              >
-                                <span class="button-spinner" *ngIf="isEnvToggling(env.id) && canRemove(env)" aria-hidden="true"></span>
-                                {{ isEnvToggling(env.id) && canRemove(env) ? 'Removing…' : 'Remove' }}
-                              </button>
-                              <button type="button" class="ghost" (click)="closeEnvConfigModal()">Close</button>
-                            </footer>
-                          </form>
-                        </section>
-                      </div>
-                    }
-
-                    @if (isStopProdModalOpen(service, env)) {
-                      <div class="confirm-modal-backdrop" (click)="closeStopProdModal()">
-                        <section class="confirm-modal" (click)="$event.stopPropagation()">
-                          <header>
-                            <p class="eyebrow">Active Slot</p>
-                            <h3>Stop production slot?</h3>
-                            <p>{{ stopProdMessage(service, env) }}</p>
-                          </header>
-                          <footer>
-                            <button
-                              type="button"
-                              (click)="confirmStopProd(service, env, true)"
-                              [disabled]="!rerouteTarget(service, env) || isEnvToggling(env.id)"
-                              [title]="rerouteTarget(service, env) ? '' : 'No running standby slot available'"
-                            >
-                              Yes, reroute first
-                            </button>
-                            <button
-                              type="button"
-                              class="ghost danger"
-                              (click)="confirmStopProd(service, env, false)"
-                              [disabled]="isEnvToggling(env.id)"
-                            >
-                              Yes, stop prod
-                            </button>
-                            <button type="button" class="ghost" (click)="closeStopProdModal()">No</button>
-                          </footer>
-                        </section>
-                      </div>
-                    }
-                  </section>
-                }
               </div>
-
-              <div class="deployments">
-                <header>
-                  <h4>Activity log</h4>
-                  <button type="button" class="ghost" (click)="toggleActivity(service.id)">
-                    {{ isActivityCollapsed(service.id) ? 'Expand' : 'Collapse' }}
-                  </button>
-                </header>
-                @if (!isActivityCollapsed(service.id)) {
-                  <div class="log-list">
-                    @for (activity of service.activities; track activity.id) {
-                      <div class="log">
-                        <div class="log-row">
-                          <div>
-                            <span class="version">{{ activity.message }}</span>
-                            <span class="slot-chip">{{ activitySlotLabel(activity) }}</span>
-                          </div>
-                          <small>{{ activityActorLabel(activity) }} · {{ activity.createdAt | date: 'short' }}</small>
-                        </div>
-                      </div>
-                    } @empty {
-                      <p class="empty">No activity yet.</p>
-                    }
-                  </div>
-                }
-              </div>
-
-              @if (isMetadataModalOpen(service.id)) {
-                <app-service-metadata-modal
-                  [open]="true"
-                  [form]="serviceForms.get(service.id)!"
-                  [service]="service"
-                  [saving]="detailsSaving()"
-                  [canEdit]="canEditService(service)"
-                  (closed)="closeMetadataModal()"
-                  (submitted)="saveServiceDetails(service)"
-                />
-              }
             }
-          </article>
-        }
+
+            <div class="env-grid">
+              @for (env of orderedEnvironments(service); track env.id) {
+                <p-card class="env-card" [styleClass]="env.isActive ? 'env-card env-card-active' : 'env-card'">
+                  <ng-template #header>
+                    <div class="env-head">
+                      <div>
+                        <h3>{{ slotName(env) }}</h3>
+                        <div class="env-head-tags">
+                          <p-tag [severity]="slotRoleSeverity(env)" [value]="slotRole(env)"></p-tag>
+                          <p-tag [severity]="containerStateSeverity(env.containerState)" [value]="env.containerState === 'running' ? 'Running' : 'Stopped'"></p-tag>
+                        </div>
+                      </div>
+                      <button
+                        pButton
+                        type="button"
+                        severity="secondary"
+                        [outlined]="true"
+                        [label]="env.isActive ? 'Active slot' : 'Route traffic here'"
+                        [disabled]="!isOperator() || env.isActive || !canRouteTraffic(env)"
+                        [pTooltip]="routeTooltip(env)"
+                        tooltipPosition="top"
+                        (click)="switchTraffic(service, env.label)"
+                      ></button>
+                    </div>
+                  </ng-template>
+
+                  <dl class="env-meta">
+                    <div>
+                      <dt>Host port</dt>
+                      <dd>{{ env.hostPort ?? '-' }}</dd>
+                    </div>
+                    <div>
+                      <dt>App port</dt>
+                      <dd>{{ env.runtimeKind === 'docker-compose' ? 'YAML-defined' : (env.appPort ?? '-') }}</dd>
+                    </div>
+                    <div class="route-block">
+                      <dt>Target URL</dt>
+                      <dd>
+                        @if (env.runtimeKind === 'docker-compose' && env.composeRoutes?.length) {
+                          @for (route of env.composeRoutes; track route.serviceName) {
+                            <div>
+                              <a [href]="composeRouteUrl(route.serviceName, env)" target="_blank" rel="noopener noreferrer">
+                                {{ composeRouteLabel(route.serviceName, env) }}
+                              </a>
+                            </div>
+                          }
+                          <small>{{ env.targetUrl }}</small>
+                        } @else {
+                          <a [href]="routeUrl(service, env)" target="_blank" rel="noopener noreferrer">
+                            {{ routeLabel(service, env) }}
+                          </a>
+                          <small>{{ env.targetUrl }}</small>
+                        }
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Runtime</dt>
+                      <dd>{{ runtimeKindLabel(env.runtimeKind) }}</dd>
+                    </div>
+                    <div>
+                      <dt>Image / Project</dt>
+                      <dd>{{ env.runtimeKind === 'docker-compose' ? (env.composeProjectName || 'auto-generated') : (env.dockerImage || 'not set') }}</dd>
+                    </div>
+                    @if (env.runtimeKind === 'docker-compose') {
+                      <div>
+                        <dt>Published services</dt>
+                        <dd>{{ env.composeRoutes?.length || 0 }}</dd>
+                      </div>
+                    }
+                  </dl>
+
+                  @if (isOperator()) {
+                    <div class="env-actions">
+                      <button
+                        pButton
+                        type="button"
+                        icon="pi pi-play"
+                        [label]="isEnvToggling(env.id) && canStart(env) ? 'Starting...' : 'Start'"
+                        [loading]="isEnvToggling(env.id) && canStart(env)"
+                        [disabled]="!canStart(env) || isEnvToggling(env.id) || !isOperator()"
+                        [pTooltip]="startTooltip(env)"
+                        tooltipPosition="top"
+                        (click)="startEnvironment(service, env)"
+                      ></button>
+                      <button
+                        pButton
+                        type="button"
+                        severity="secondary"
+                        [outlined]="true"
+                        icon="pi pi-stop"
+                        [label]="isEnvToggling(env.id) && canStop(env) ? 'Stopping...' : 'Stop'"
+                        [loading]="isEnvToggling(env.id) && canStop(env)"
+                        [disabled]="!canStop(env) || isEnvToggling(env.id) || !isOperator()"
+                        [pTooltip]="stopTooltip(env)"
+                        tooltipPosition="top"
+                        (click)="stopEnvironment(service, env)"
+                      ></button>
+                      <button
+                        pButton
+                        type="button"
+                        severity="secondary"
+                        [text]="true"
+                        icon="pi pi-cog"
+                        label="Configure"
+                        [disabled]="!canEdit(env) || !isOperator()"
+                        [pTooltip]="canEdit(env) ? '' : 'Stop slot before opening configuration'"
+                        tooltipPosition="top"
+                        (click)="openEnvConfigModal(service, env)"
+                      ></button>
+                    </div>
+                  }
+
+                  <p-dialog
+                    [visible]="isEnvConfigModalOpen(service, env)"
+                    [modal]="true"
+                    [draggable]="false"
+                    [resizable]="false"
+                    [style]="{ width: 'min(44rem, calc(100vw - 2rem))' }"
+                    (visibleChange)="!$event && closeEnvConfigModal()"
+                  >
+                    <ng-template #header>
+                      <div class="dialog-head">
+                        <div>
+                          <p class="eyebrow">Configure</p>
+                          <h3>{{ service.name }} - {{ slotName(env) }}</h3>
+                          <p>Runtime definition is fixed after init. Only mutable fields are shown here.</p>
+                        </div>
+                      </div>
+                    </ng-template>
+
+                    <form class="dialog-form" [formGroup]="envForms.get(env.id)!" (ngSubmit)="updateEnvironment(service, env)">
+                      <p-message severity="info" icon="pi pi-lock">
+                        Runtime type is locked after initialization.
+                      </p-message>
+
+                      @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker') {
+                        <p-floatlabel variant="on">
+                          <input pInputText [attr.id]="'docker-image-' + env.id" formControlName="dockerImage" readonly />
+                          <label [for]="'docker-image-' + env.id">Docker image</label>
+                        </p-floatlabel>
+
+                        <p-floatlabel variant="on">
+                          <input pInputText [attr.id]="'app-port-' + env.id" type="number" formControlName="appPort" />
+                          <label [for]="'app-port-' + env.id">Ingress APP_PORT</label>
+                        </p-floatlabel>
+                      } @else {
+                        <p-floatlabel variant="on">
+                          <input pInputText [attr.id]="'compose-project-' + env.id" formControlName="composeProjectName" readonly />
+                          <label [for]="'compose-project-' + env.id">Compose project name</label>
+                        </p-floatlabel>
+
+                        <p-floatlabel variant="on">
+                          <textarea pTextarea [attr.id]="'compose-yaml-' + env.id" formControlName="composeYaml" rows="12" readonly class="compose-editor"></textarea>
+                          <label [for]="'compose-yaml-' + env.id">docker-compose.yaml</label>
+                        </p-floatlabel>
+                      }
+
+                      <p-floatlabel variant="on">
+                        <textarea pTextarea [attr.id]="'env-vars-' + env.id" formControlName="envVarsText" rows="5"></textarea>
+                        <label [for]="'env-vars-' + env.id">Extra env vars (KEY=VALUE)</label>
+                      </p-floatlabel>
+                    </form>
+
+                    <ng-template #footer>
+                      <div class="dialog-actions">
+                        <button
+                          pButton
+                          type="button"
+                          severity="danger"
+                          [outlined]="true"
+                          icon="pi pi-trash"
+                          [label]="isEnvToggling(env.id) && canRemove(env) ? 'Removing...' : 'Remove'"
+                          [loading]="isEnvToggling(env.id) && canRemove(env)"
+                          [disabled]="!canRemove(env) || isEnvToggling(env.id) || !isOperator()"
+                          [pTooltip]="removeTooltip(env)"
+                          tooltipPosition="top"
+                          (click)="removeEnvironment(service, env)"
+                        ></button>
+                        <button pButton type="button" severity="secondary" [text]="true" label="Close" (click)="closeEnvConfigModal()"></button>
+                        <button
+                          pButton
+                          type="button"
+                          icon="pi pi-check"
+                          [label]="isEnvSaving(env.id) ? 'Saving...' : 'Save config'"
+                          [loading]="isEnvSaving(env.id)"
+                          [disabled]="!isOperator() || envForms.get(env.id)?.invalid || isEnvSaving(env.id)"
+                          (click)="updateEnvironment(service, env)"
+                        ></button>
+                      </div>
+                    </ng-template>
+                  </p-dialog>
+
+                  <p-dialog
+                    [visible]="isStopProdModalOpen(service, env)"
+                    [modal]="true"
+                    [draggable]="false"
+                    [resizable]="false"
+                    [style]="{ width: 'min(30rem, calc(100vw - 2rem))' }"
+                    (visibleChange)="!$event && closeStopProdModal()"
+                  >
+                    <ng-template #header>
+                      <div class="dialog-head">
+                        <div>
+                          <p class="eyebrow">Active Slot</p>
+                          <h3>Stop production slot?</h3>
+                          <p>{{ stopProdMessage(service, env) }}</p>
+                        </div>
+                      </div>
+                    </ng-template>
+
+                    <ng-template #footer>
+                      <div class="dialog-actions">
+                        <button
+                          pButton
+                          type="button"
+                          label="Reroute first"
+                          [disabled]="!rerouteTarget(service, env) || isEnvToggling(env.id)"
+                          [pTooltip]="rerouteTarget(service, env) ? '' : 'No running standby slot available'"
+                          tooltipPosition="top"
+                          (click)="confirmStopProd(service, env, true)"
+                        ></button>
+                        <button
+                          pButton
+                          type="button"
+                          severity="danger"
+                          [outlined]="true"
+                          label="Stop prod"
+                          [disabled]="isEnvToggling(env.id)"
+                          (click)="confirmStopProd(service, env, false)"
+                        ></button>
+                        <button pButton type="button" severity="secondary" [text]="true" label="Cancel" (click)="closeStopProdModal()"></button>
+                      </div>
+                    </ng-template>
+                  </p-dialog>
+                </p-card>
+              }
+            </div>
+
+            <p-card class="activity-card">
+              <ng-template #header>
+                <div class="section-head">
+                  <div>
+                    <span class="section-kicker">Audit Trail</span>
+                    <h3>Activity log</h3>
+                  </div>
+                  <button
+                    pButton
+                    type="button"
+                    severity="secondary"
+                    [text]="true"
+                    [label]="isActivityCollapsed(service.id) ? 'Expand' : 'Collapse'"
+                    (click)="toggleActivity(service.id)"
+                  ></button>
+                </div>
+              </ng-template>
+
+              @if (!isActivityCollapsed(service.id)) {
+                <div class="log-list">
+                  @for (activity of service.activities; track activity.id) {
+                    <div class="log-entry">
+                      <div>
+                        <strong>{{ activity.message }}</strong>
+                        <p-tag severity="secondary" [value]="activitySlotLabel(activity)"></p-tag>
+                      </div>
+                      <small>{{ activityActorLabel(activity) }} - {{ activity.createdAt | date: 'short' }}</small>
+                    </div>
+                  } @empty {
+                    <p class="empty-copy">No activity yet.</p>
+                  }
+                </div>
+              }
+            </p-card>
+
+            @if (isMetadataModalOpen(service.id)) {
+              <app-service-metadata-modal
+                [open]="true"
+                [form]="serviceForms.get(service.id)!"
+                [service]="service"
+                [saving]="detailsSaving()"
+                [canEdit]="canEditService(service)"
+                (closed)="closeMetadataModal()"
+                (submitted)="saveServiceDetails(service)"
+              />
+            }
+          }
+        </p-card>
       }
     }
   </section>
+
+  <app-app-init-modal
+    [open]="createPanelOpen()"
+    [form]="createServiceForm"
+    [creating]="creating()"
+    [serviceCount]="services().length"
+    (closed)="closeCreatePanel()"
+    (submitted)="registerService()"
+    (runtimeChanged)="onCreateRuntimeChange()"
+    (nameChanged)="onCreateNameInput()"
+    (composeIdentityChanged)="onCreateComposeIdentityChange()"
+  />
 </div>

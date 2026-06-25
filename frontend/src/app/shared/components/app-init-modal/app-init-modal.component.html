@@ -1,0 +1,143 @@
+<p-dialog
+  [visible]="open"
+  [modal]="true"
+  [dismissableMask]="!creating"
+  [closable]="!creating"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(58rem, calc(100vw - 2rem))' }"
+  [contentStyle]="{ overflow: 'visible' }"
+  (visibleChange)="!$event && close()"
+>
+  <ng-template #header>
+    <div class="dialog-heading">
+      <div>
+        <p class="eyebrow">Application Bootstrap</p>
+        <h2>{{ title }}</h2>
+        <p>Switchyard will provision both slots immediately and keep runtime type locked after creation.</p>
+      </div>
+    </div>
+  </ng-template>
+
+  <form class="init-form" [formGroup]="form" (ngSubmit)="submit()">
+    <div class="runtime-picker">
+      <span class="field-label">Runtime</span>
+      <p-selectbutton
+        formControlName="runtimeKind"
+        [options]="runtimeOptions"
+        optionLabel="label"
+        optionValue="value"
+        (onChange)="runtimeChanged.emit()"
+      />
+    </div>
+
+    @if (showDockerFields) {
+      <div class="field-grid">
+        <p-floatlabel variant="on">
+          <input pInputText inputId="app-name" formControlName="name" (input)="nameChanged.emit()" />
+          <label for="app-name">Service name</label>
+        </p-floatlabel>
+
+        <p-floatlabel variant="on">
+          <input pInputText inputId="app-port" type="number" formControlName="appPort" />
+          <label for="app-port">Ingress APP_PORT</label>
+        </p-floatlabel>
+      </div>
+    } @else {
+      <p-message severity="info" icon="pi pi-sitemap">
+        Public hosts come from the YAML service names. Switchyard uses the compose project name as the internal stack id.
+      </p-message>
+    }
+
+    <div class="field-grid">
+      <p-floatlabel variant="on">
+        <input pInputText inputId="description" formControlName="description" />
+        <label for="description">Description</label>
+      </p-floatlabel>
+
+      @if (isCompose) {
+        <p-floatlabel variant="on">
+          <input pInputText inputId="compose-project" formControlName="composeProjectName" (input)="composeIdentityChanged.emit()" />
+          <label for="compose-project">Compose project name</label>
+        </p-floatlabel>
+      } @else {
+        <p-floatlabel variant="on">
+          <input pInputText inputId="docker-image" formControlName="dockerImage" />
+          <label for="docker-image">Docker image</label>
+        </p-floatlabel>
+      }
+    </div>
+
+    @if (isCompose) {
+      <p-message severity="warn" icon="pi pi-box">
+        Compose mode requires Docker Compose v2 on the host and the shared `DOCKER_NETWORK` so Switchyard can route every exposed service from the YAML.
+      </p-message>
+
+      <p-floatlabel variant="on">
+        <textarea
+          pTextarea
+          inputId="compose-yaml"
+          formControlName="composeYaml"
+          rows="14"
+          spellcheck="false"
+          class="compose-editor"
+        ></textarea>
+        <label for="compose-yaml">docker-compose.yaml</label>
+      </p-floatlabel>
+    }
+
+    <p-fieldset legend="Advanced" [toggleable]="true">
+      <div class="fieldset-grid">
+        <p-floatlabel variant="on">
+          <input pInputText inputId="health-endpoint" formControlName="healthEndpoint" />
+          <label for="health-endpoint">Health endpoint</label>
+        </p-floatlabel>
+
+        <p-floatlabel variant="on">
+          <textarea pTextarea inputId="extra-env" formControlName="envVarsText" rows="5"></textarea>
+          <label for="extra-env">Extra env vars (KEY=VALUE)</label>
+        </p-floatlabel>
+      </div>
+    </p-fieldset>
+
+    <p-fieldset legend="Optional metadata" [toggleable]="true">
+      <p-floatlabel variant="on">
+        <input pInputText inputId="repository-url" formControlName="repositoryUrl" />
+        <label for="repository-url">Repository URL</label>
+      </p-floatlabel>
+    </p-fieldset>
+
+    <p-fieldset legend="Registry credentials" [toggleable]="true">
+      <div class="fieldset-grid">
+        <p-floatlabel variant="on">
+          <input pInputText inputId="registry-host" formControlName="registryHost" />
+          <label for="registry-host">Registry host</label>
+        </p-floatlabel>
+
+        <p-floatlabel variant="on">
+          <input pInputText inputId="registry-username" formControlName="registryUsername" />
+          <label for="registry-username">Registry username</label>
+        </p-floatlabel>
+
+        <p-floatlabel variant="on">
+          <input pInputText inputId="registry-password" type="password" formControlName="registryPassword" />
+          <label for="registry-password">Registry password or token</label>
+        </p-floatlabel>
+      </div>
+    </p-fieldset>
+  </form>
+
+  <ng-template #footer>
+    <div class="dialog-actions">
+      <button pButton type="button" severity="secondary" text="true" label="Cancel" (click)="close()" [disabled]="creating"></button>
+      <button
+        pButton
+        type="button"
+        label="{{ creating ? 'Creating...' : 'Create app' }}"
+        icon="pi pi-play"
+        (click)="submit()"
+        [disabled]="form.invalid || creating"
+      ></button>
+    </div>
+  </ng-template>
+</p-dialog>
