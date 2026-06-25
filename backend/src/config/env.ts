@@ -42,6 +42,7 @@ export const env = {
   portRangeEnd: Number(process.env.PORT_RANGE_END ?? 4700),
   consoleSubdomain: (process.env.ROUTER_CONSOLE_SUBDOMAIN ?? 'console').trim(),
   consoleTargetOrigin: (process.env.CONSOLE_TARGET_ORIGIN ?? 'http://frontend:80').replace(/\/$/, ''),
+  consoleApiTargetOrigin: (process.env.CONSOLE_API_TARGET_ORIGIN ?? 'http://backend:4201').replace(/\/$/, ''),
 };
 
 export type Role = 'viewer' | 'operator' | 'admin';

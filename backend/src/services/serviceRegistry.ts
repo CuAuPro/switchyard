@@ -44,7 +44,6 @@ type ServiceInput = {
     runtimeKind?: RuntimeKind;
     dockerImage?: string;
     composeYaml?: string;
-    composeService?: string;
     composeProjectName?: string;
     appPort?: number;
     weightPercent?: number;
@@ -73,7 +72,6 @@ type EnvironmentUpdateInput = {
   runtimeKind?: RuntimeKind;
   dockerImage?: string;
   composeYaml?: string;
-  composeService?: string;
   composeProjectName?: string;
   appPort?: number;
   envVars?: Record<string, string>;
@@ -851,6 +849,31 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
       const nextRuntimeKind = normalizeRuntimeKind(envInput.runtimeKind ?? parsed.runtimeKind);
       const envChangeDetails: string[] = [];
       const envMetadata: Record<string, unknown> = {};
+      const currentRuntimeKind = parsed.runtimeKind ?? 'docker';
+
+      if (nextRuntimeKind !== currentRuntimeKind) {
+        throw new HttpError(400, `Runtime is fixed after init for ${envInput.label}`);
+      }
+
+      if (
+        typeof envInput.dockerImage === 'string' &&
+        envInput.dockerImage.length > 0 &&
+        envInput.dockerImage !== target.dockerImage
+      ) {
+        throw new HttpError(400, `Image is fixed after init for ${envInput.label}; use deployments instead`);
+      }
+
+      if (typeof envInput.composeYaml === 'string' && envInput.composeYaml.trim().length > 0 && envInput.composeYaml.trim() !== (parsed.composeYaml ?? '').trim()) {
+        throw new HttpError(400, `docker-compose.yaml is fixed after init for ${envInput.label}`);
+      }
+
+      if (
+        typeof envInput.composeProjectName === 'string' &&
+        envInput.composeProjectName.trim() !== '' &&
+        envInput.composeProjectName.trim() !== (parsed.composeProjectName ?? buildComposeProjectName(service.name, target.label))
+      ) {
+        throw new HttpError(400, `Compose project name is fixed after init for ${envInput.label}`);
+      }
 
       if (nextRuntimeKind === 'docker' && typeof envInput.appPort === 'number' && envInput.appPort !== parsed.appPort) {
         if (parsed.containerState === 'running') {
@@ -872,97 +895,6 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
       }
 
       const envUpdateData: Prisma.ServiceEnvironmentUpdateInput = {};
-      if (nextRuntimeKind !== (parsed.runtimeKind ?? 'docker')) {
-        if (parsed.containerState === 'running') {
-          throw new HttpError(400, `Stop ${envInput.label} before changing orchestration mode`);
-        }
-        metadataPatch.runtimeKind = nextRuntimeKind;
-        if (nextRuntimeKind === 'docker') {
-          metadataPatch.composeYaml = undefined;
-          metadataPatch.composeFile = undefined;
-          metadataPatch.composeService = undefined;
-          metadataPatch.composeProjectName = undefined;
-          metadataPatch.composeRoutes = undefined;
-        }
-        envChangeDetails.push(`runtime ${parsed.runtimeKind ?? 'docker'} -> ${nextRuntimeKind}`);
-        envMetadata.runtimeKind = nextRuntimeKind;
-      }
-      if (
-        typeof envInput.dockerImage === 'string' &&
-        envInput.dockerImage.length > 0 &&
-        envInput.dockerImage !== target.dockerImage
-      ) {
-        envUpdateData.dockerImage = envInput.dockerImage;
-        envChangeDetails.push(`image -> ${envInput.dockerImage}`);
-        envMetadata.dockerImage = envInput.dockerImage;
-      }
-      if (nextRuntimeKind === 'docker-compose' && target.dockerImage !== null) {
-        envUpdateData.dockerImage = null;
-      }
-      if (typeof envInput.composeYaml === 'string' && envInput.composeYaml.trim().length > 0) {
-        if (parsed.containerState === 'running') {
-          throw new HttpError(400, `Stop ${envInput.label} before changing docker-compose.yaml`);
-        }
-        const nextComposeConfig = parseComposeYamlConfig({
-          composeYaml: envInput.composeYaml,
-          composeProjectName:
-            normalizeTextField(envInput.composeProjectName) ??
-            parsed.composeProjectName ??
-            buildComposeProjectName(service.name, target.label),
-        });
-        const nextComposeRoutes = nextComposeConfig.composeYaml
-          ? extractComposePublishedRoutes(nextComposeConfig.composeYaml, nextComposeConfig.composeProjectName)
-          : { routes: [] as ComposePublishedRoute[], ambiguousServices: [] as string[] };
-        if (nextComposeRoutes.ambiguousServices.length > 0) {
-          throw new HttpError(
-            400,
-            `Environment ${envInput.label} has compose services with multiple candidate ports: ${nextComposeRoutes.ambiguousServices.join('; ')}`,
-          );
-        }
-        if (nextComposeRoutes.routes.length === 0) {
-          throw new HttpError(400, `Environment ${envInput.label} needs at least one compose service with exactly one exposed port`);
-        }
-        metadataPatch.composeYaml = nextComposeConfig.composeYaml;
-        metadataPatch.composeFile = nextComposeConfig.composeFile;
-        metadataPatch.composeProjectName = nextComposeConfig.composeProjectName;
-        metadataPatch.composeRoutes = nextComposeRoutes.routes as unknown as Prisma.JsonValue;
-        metadataPatch.appPort = nextComposeRoutes.routes[0]?.port;
-        metadataPatch.containerName = nextComposeRoutes.routes[0]?.alias;
-        envChangeDetails.push('docker-compose.yaml updated');
-        envMetadata.composeYaml = nextComposeConfig.composeYaml;
-      }
-      if (
-        typeof envInput.composeProjectName === 'string' &&
-        envInput.composeProjectName.trim() !== (parsed.composeProjectName ?? buildComposeProjectName(service.name, target.label))
-      ) {
-        if (parsed.containerState === 'running') {
-          throw new HttpError(400, `Stop ${envInput.label} before changing composeProjectName`);
-        }
-        const nextComposeConfig = parseComposeYamlConfig({
-          composeYaml: envInput.composeYaml ?? parsed.composeYaml,
-          composeProjectName: envInput.composeProjectName.trim(),
-        });
-        const nextComposeRoutes = nextComposeConfig.composeYaml
-          ? extractComposePublishedRoutes(nextComposeConfig.composeYaml, nextComposeConfig.composeProjectName)
-          : { routes: [] as ComposePublishedRoute[], ambiguousServices: [] as string[] };
-        if (nextComposeRoutes.ambiguousServices.length > 0) {
-          throw new HttpError(
-            400,
-            `Environment ${envInput.label} has compose services with multiple candidate ports: ${nextComposeRoutes.ambiguousServices.join('; ')}`,
-          );
-        }
-        if (nextComposeRoutes.routes.length === 0) {
-          throw new HttpError(400, `Environment ${envInput.label} needs at least one compose service with exactly one exposed port`);
-        }
-        metadataPatch.composeYaml = nextComposeConfig.composeYaml;
-        metadataPatch.composeFile = nextComposeConfig.composeFile;
-        metadataPatch.composeProjectName = nextComposeConfig.composeProjectName;
-        metadataPatch.composeRoutes = nextComposeRoutes.routes as unknown as Prisma.JsonValue;
-        metadataPatch.appPort = nextComposeRoutes.routes[0]?.port;
-        metadataPatch.containerName = nextComposeRoutes.routes[0]?.alias;
-        envChangeDetails.push('composeProjectName updated');
-        envMetadata.composeProjectName = nextComposeConfig.composeProjectName;
-      }
       if (Object.keys(metadataPatch).length > 0) {
         envUpdateData.metadata = mergeMetadata(target.metadata, metadataPatch);
       }

@@ -136,7 +136,6 @@ export type CreateServiceRequest = {
         runtimeKind?: 'docker' | 'docker-compose';
         dockerImage?: string;
         composeYaml?: string;
-        composeService?: string;
         composeProjectName?: string;
         appPort?: number;
         weightPercent?: number;
@@ -161,7 +160,6 @@ export type UpdateServiceRequest = {
         runtimeKind?: 'docker' | 'docker-compose';
         dockerImage?: string;
         composeYaml?: string;
-        composeService?: string;
         composeProjectName?: string;
         appPort?: number;
         weightPercent?: number;

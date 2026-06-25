@@ -100,7 +100,6 @@ const environmentConfigSchema = z
     runtimeKind: runtimeKindField.optional(),
     dockerImage: z.string().min(3).optional(),
     composeYaml: composeYamlField.optional(),
-    composeService: z.string().trim().min(1).optional(),
     composeProjectName: composeProjectNameField.optional(),
     appPort: z.number().int().min(1).max(65535).optional(),
     weightPercent: z.number().min(0).max(100).optional(),

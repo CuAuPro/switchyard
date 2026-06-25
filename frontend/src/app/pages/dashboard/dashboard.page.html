@@ -122,6 +122,13 @@
             </p>
           </div>
           <form class="create-service-form" [formGroup]="createServiceForm" (ngSubmit)="registerService()">
+            <label class="select-field">
+              Runtime
+              <select formControlName="runtimeKind" (change)="onCreateRuntimeChange()">
+                <option value="docker">Docker container</option>
+                <option value="docker-compose">Docker Compose project</option>
+              </select>
+            </label>
             <label>
               Service name
               <input formControlName="name" placeholder="sample-api" (input)="onCreateNameInput()" />
@@ -129,13 +136,6 @@
             <label>
               Description
               <input formControlName="description" placeholder="Optional summary" />
-            </label>
-            <label class="select-field">
-              Runtime
-              <select formControlName="runtimeKind" (change)="onCreateRuntimeChange()">
-                <option value="docker">Docker container</option>
-                <option value="docker-compose">Docker Compose project</option>
-              </select>
             </label>
             @if (createServiceForm.get('runtimeKind')?.value === 'docker-compose') {
               <p class="inline-hint">
@@ -391,7 +391,7 @@
                         Runtime
                         <select
                           formControlName="runtimeKind"
-                          [disabled]="!canEdit(env) || !isOperator()"
+                          [disabled]="true"
                           (change)="onEnvRuntimeChange(env.id, service.name)"
                         >
                           <option value="docker">Docker container</option>
@@ -407,12 +407,12 @@
                       @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker') {
                         <label>
                           Docker image
-                          <input formControlName="dockerImage" [readonly]="!isOperator()" />
+                          <input formControlName="dockerImage" readonly />
                         </label>
                       } @else {
                         <label>
                           Compose project name (optional)
-                          <input formControlName="composeProjectName" [readonly]="!canEdit(env) || !isOperator()" />
+                          <input formControlName="composeProjectName" readonly />
                         </label>
                         <label>
                           docker-compose.yaml
@@ -421,7 +421,7 @@
                             formControlName="composeYaml"
                             rows="12"
                             spellcheck="false"
-                            [readonly]="!canEdit(env) || !isOperator()"
+                            readonly
                           ></textarea>
                         </label>
                       }

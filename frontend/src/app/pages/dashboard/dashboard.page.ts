@@ -72,16 +72,15 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     private fb: FormBuilder,
   ) {
     this.createServiceForm = this.fb.nonNullable.group({
+      runtimeKind: ['docker' as RuntimeKind, Validators.required],
       name: ['', [Validators.required, Validators.minLength(2), Validators.pattern(DashboardPageComponent.SERVICE_NAME_PATTERN)]],
       description: [''],
       repositoryUrl: [''],
       registryHost: [''],
       registryUsername: [''],
       registryPassword: [''],
-      runtimeKind: ['docker' as RuntimeKind, Validators.required],
       dockerImage: [DashboardPageComponent.SAMPLE_IMAGE],
       composeYaml: [''],
-      composeService: [''],
       composeProjectName: [''],
       appPort: [4000 as number | '', [Validators.min(1), Validators.max(65535)]],
       healthEndpoint: [''],
@@ -227,16 +226,15 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         next: () => {
           this.creating.set(false);
           this.createServiceForm.reset({
+            runtimeKind: 'docker',
             name: '',
             description: '',
             repositoryUrl: '',
             registryHost: '',
             registryUsername: '',
             registryPassword: '',
-            runtimeKind: 'docker',
             dockerImage: DashboardPageComponent.SAMPLE_IMAGE,
             composeYaml: '',
-            composeService: '',
             composeProjectName: '',
             appPort: 4000,
             healthEndpoint: '',
@@ -680,10 +678,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
   }
 
   private publicServiceSlug(service: Service) {
-    const composeEnvironment = service.environments.find(
-      (environment) => environment.runtimeKind === 'docker-compose' && environment.composeService,
-    );
-    return this.slugify(composeEnvironment?.composeService ?? service.name);
+    return this.slugify(service.name);
   }
 
   toggleActivity(serviceId: string) {
@@ -781,7 +776,6 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
           runtimeKind: [(env.runtimeKind ?? 'docker') as RuntimeKind, Validators.required],
           dockerImage: [''],
           composeYaml: [''],
-          composeService: [''],
           composeProjectName: [''],
           appPort: [this.initialAppPortValue(env.runtimeKind, env.appPort), [Validators.min(1), Validators.max(65535)]],
           envVarsText: [''],
@@ -793,7 +787,6 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         runtimeKind: (env.runtimeKind ?? 'docker') as RuntimeKind,
         dockerImage: env.dockerImage ?? '',
         composeYaml: env.composeYaml ?? '',
-        composeService: env.composeService ?? '',
         composeProjectName: env.composeProjectName ?? '',
         appPort: this.initialAppPortValue(env.runtimeKind, env.appPort),
         envVarsText: this.formatEnvVars(env.envVars),
