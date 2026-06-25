@@ -6,7 +6,10 @@
       <p>Controlled rollouts, health-aware routing, and operator-grade visibility.</p>
     </div>
     <div class="actions">
-      <span>{{ auth.name() || 'anonymous' }} · {{ auth.role() }}</span>
+      <span class="user-status" [title]="wsStatusMessage() || ('Control link: ' + (wsStatus() | titlecase))">
+        <span class="status-led" [class.open]="wsStatus() === 'open'" [class.error]="wsStatus() === 'error' || wsStatus() === 'closed'"></span>
+        <span>{{ auth.name() || 'anonymous' }} · {{ auth.role() }}</span>
+      </span>
       <button *ngIf="isOperator()" type="button" class="ghost" (click)="openCreatePanel()">Init new app</button>
       <button type="button" (click)="logout()">Logout</button>
     </div>
@@ -21,13 +24,6 @@
       @if (error()) {
         <div class="error">{{ error() }}</div>
       }
-
-      <section class="realtime-panel">
-        <div class="realtime-chip" [class.open]="wsStatus() === 'open'" [class.error]="wsStatus() === 'error'">
-          Control link: {{ wsStatus() | titlecase }}
-        </div>
-        <span *ngIf="wsStatusMessage()">{{ wsStatusMessage() }}</span>
-      </section>
 
       <section class="system-stats-panel">
         <header>
@@ -129,6 +125,9 @@
             <label>
               Service name
               <input formControlName="name" placeholder="sample-api" />
+              <span class="field-hint">
+                Lowercase letters, numbers, and hyphens only.
+              </span>
             </label>
             <label>
               Description
@@ -183,15 +182,26 @@
                 [placeholder]="createServiceForm.get('runtimeKind')?.value === 'docker-compose' ? 'Auto-detect from compose YAML' : '4000'"
               />
             </label>
+            <details class="form-section" [open]="createAdvancedOpen()" (toggle)="createAdvancedOpen.set($any($event.target).open)">
+              <summary>Advanced</summary>
+              <label>
+                Health endpoint (optional)
+                <input formControlName="healthEndpoint" placeholder="/healthz or https://app/health" />
+              </label>
+              <label>
+                Extra env vars (optional)
+                <textarea
+                  formControlName="envVarsText"
+                  rows="4"
+                  placeholder="FEATURE_X=true&#10;LOG_LEVEL=debug"
+                ></textarea>
+              </label>
+            </details>
             <details class="form-section" [open]="createMetaOpen()" (toggle)="createMetaOpen.set($any($event.target).open)">
               <summary>Optional metadata</summary>
               <label>
                 Repository URL
                 <input formControlName="repositoryUrl" placeholder="https://github.com/org/repo" />
-              </label>
-              <label>
-                Health endpoint (optional)
-                <input formControlName="healthEndpoint" placeholder="/healthz or https://app/health" />
               </label>
             </details>
             <details class="form-section" [open]="createRegistryOpen()" (toggle)="createRegistryOpen.set($any($event.target).open)">
@@ -209,14 +219,6 @@
                 <input type="password" formControlName="registryPassword" placeholder="Only needed for private images" />
               </label>
             </details>
-            <label>
-              Extra env vars (optional)
-              <textarea
-                formControlName="envVarsText"
-                rows="4"
-                placeholder="FEATURE_X=true&#10;LOG_LEVEL=debug"
-              ></textarea>
-            </label>
             <div class="create-actions">
               <button type="submit" [disabled]="createServiceForm.invalid || creating()">
                 {{ creating() ? 'Registering...' : 'Create service' }}

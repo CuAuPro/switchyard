@@ -21,6 +21,7 @@ import { ServiceMetadataModalComponent } from '../../shared/components/service-m
   styleUrl: './dashboard.page.scss',
 })
 export class DashboardPageComponent implements OnInit, OnDestroy {
+  private static readonly SERVICE_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   systemStats = signal<SystemStatsPayload | null>(null);
   systemStatsLoading = signal(false);
   systemStatsError = signal<string | null>(null);
@@ -36,6 +37,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
   activityCollapse = signal(new Set<string>());
   serviceCollapse = signal(new Set<string>());
   healthPulse = signal(new Set<string>());
+  createAdvancedOpen = signal(false);
   createMetaOpen = signal(false);
   createRegistryOpen = signal(false);
   serviceForms = new Map<string, FormGroup>();
@@ -68,7 +70,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     private fb: FormBuilder,
   ) {
     this.createServiceForm = this.fb.nonNullable.group({
-      name: ['', [Validators.required, Validators.minLength(2)]],
+      name: ['', [Validators.required, Validators.minLength(2), Validators.pattern(DashboardPageComponent.SERVICE_NAME_PATTERN)]],
       description: [''],
       repositoryUrl: [''],
       registryHost: [''],
@@ -239,6 +241,9 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
             healthEndpoint: '',
             envVarsText: '',
           });
+          this.createAdvancedOpen.set(false);
+          this.createMetaOpen.set(false);
+          this.createRegistryOpen.set(false);
           this.createPanelOpen.set(false);
           this.loadData(true);
         },
@@ -492,6 +497,9 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
 
   closeCreatePanel() {
     this.createPanelOpen.set(false);
+    this.createAdvancedOpen.set(false);
+    this.createMetaOpen.set(false);
+    this.createRegistryOpen.set(false);
   }
 
   slotName(env: ServiceEnvironment) {
