@@ -2,6 +2,8 @@
 
 Run this once before bringing up the full docker-compose stack to ensure dependencies are installed, the database is migrated, and the Caddy router is generated.
 
+Root `.env` is the canonical shared env file. Host-local backend runs may additionally use `backend/.env`, which `scripts/init-local.sh` creates automatically when missing.
+
 ## Quick Start
 ```bash
 cd scripts

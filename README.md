@@ -40,6 +40,7 @@ cp caddy/Caddyfile.template caddy/Caddyfile
 
 2. Prepare env file.
 ```bash
+cp .env.example .env
 # edit .env values for your environment (JWT_SECRET, ROUTER_DOMAIN, image tags, etc.)
 # edit caddy/Caddyfile if you want custom TLS cert paths
 # Optional for generated routes: set CADDY_TLS_CERT_FILE and CADDY_TLS_KEY_FILE in .env
@@ -73,7 +74,7 @@ For full local development (build/test/edit backend + frontend), use:
 ./scripts/init-local.sh
 ```
 
-This script installs dependencies, runs migrations, ensures Docker network setup, starts Caddy (dev compose), and pushes the generated router config.
+This script installs dependencies, creates `backend/.env` with host-local overrides when missing, runs the backend bootstrap step, ensures Docker network setup, starts Caddy (dev compose), and syncs the generated router config through bootstrap.
 
 For prebuilt production images, run `scripts/init.sh` first; it runs the backend bootstrap step before the stack comes up.
 

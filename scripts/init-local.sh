@@ -5,9 +5,33 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 echo "Switchyard init starting..."
 
-if [ ! -f "$ROOT/backend/.env" ] && [ -f "$ROOT/backend/.env.host.example" ]; then
-  echo "Creating backend/.env from .env.host.example"
-  cp "$ROOT/backend/.env.host.example" "$ROOT/backend/.env"
+if [ -f "$ROOT/.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$ROOT/.env"
+  set +a
+fi
+
+if [ ! -f "$ROOT/backend/.env" ]; then
+  echo "Creating backend/.env with host-local overrides"
+  cat > "$ROOT/backend/.env" <<EOF
+DATABASE_URL=${DATABASE_URL:-file:./switchyard.db}
+JWT_SECRET=${JWT_SECRET:-dev-secret-change-me}
+JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-1h}
+ROUTER_DOMAIN=${ROUTER_DOMAIN:-switchyard.localhost}
+ROUTER_CONSOLE_SUBDOMAIN=${ROUTER_CONSOLE_SUBDOMAIN:-console}
+CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200
+CADDY_ADMIN_URL=http://localhost:2019
+CADDY_TLS_CERT_FILE=${CADDY_TLS_CERT_FILE:-}
+CADDY_TLS_KEY_FILE=${CADDY_TLS_KEY_FILE:-}
+ROUTER_TARGET_HOST=http://localhost
+DOCKER_AUTOSTART=${DOCKER_AUTOSTART:-true}
+DOCKER_NETWORK=${DOCKER_NETWORK:-switchyard-net}
+HEALTH_CHECK_INTERVAL_MS=${HEALTH_CHECK_INTERVAL_MS:-30000}
+HEALTH_USE_CONTAINER_TARGETS=false
+PORT_RANGE_START=${PORT_RANGE_START:-4100}
+PORT_RANGE_END=${PORT_RANGE_END:-4700}
+EOF
 fi
 
 approve_builds_if_interactive() {
@@ -22,12 +46,10 @@ has_better_sqlite3_native() {
   find node_modules/.pnpm -path "*/better-sqlite3/build/Release/better_sqlite3.node" -print -quit 2>/dev/null | grep -q .
 }
 
-if [ -f "$ROOT/backend/.env" ]; then
-  set -a
-  # shellcheck disable=SC1091
-  source "$ROOT/backend/.env"
-  set +a
-fi
+set -a
+# shellcheck disable=SC1091
+source "$ROOT/backend/.env"
+set +a
 
 NETWORK_NAME="${DOCKER_NETWORK:-switchyard-net}"
 

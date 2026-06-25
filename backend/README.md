@@ -22,14 +22,13 @@ Switchyard backend is an Express API that manages slot-based deployments, contai
 - WebSocket: `ws://localhost:4201/ws`
 - API docs: `/docs` (enabled only when `ENABLE_API_DOCS=true`)
 
-## Environment Presets
-- `backend/.env.host.example`
-  - Backend runs on host, Caddy admin at `http://localhost:2019`
-- `backend/.env.docker.example`
-  - Backend runs in Docker, Caddy admin at `http://caddy:2019`
+## Environment Model
+- Root `.env` is the canonical shared template for Docker Compose and server-style runs.
+- `backend/.env` is only for host-local backend runs outside Docker.
+- `scripts/init-local.sh` creates `backend/.env` automatically when it is missing.
 
 ## Environment Variable Reference
-Use `backend/.env.host.example` or `backend/.env.docker.example` as the base.
+Use `.env.example` as the base shared template, then apply host-local overrides in `backend/.env` only when running the backend directly on your machine.
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
@@ -55,7 +54,21 @@ Use `backend/.env.host.example` or `backend/.env.docker.example` as the base.
 ## Local Run
 ```bash
 cd backend
-cp .env.host.example .env
+# create backend/.env with the host-local values below
+# DATABASE_URL=file:./switchyard.db
+# JWT_SECRET=dev-secret-change-me
+# JWT_EXPIRES_IN=1h
+# ROUTER_DOMAIN=switchyard.localhost
+# ROUTER_CONSOLE_SUBDOMAIN=console
+# CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200
+# CADDY_ADMIN_URL=http://localhost:2019
+# ROUTER_TARGET_HOST=http://localhost
+# DOCKER_AUTOSTART=true
+# DOCKER_NETWORK=switchyard-net
+# HEALTH_CHECK_INTERVAL_MS=30000
+# HEALTH_USE_CONTAINER_TARGETS=false
+# PORT_RANGE_START=4100
+# PORT_RANGE_END=4700
 pnpm install
 pnpm exec prisma migrate dev --name init
 pnpm run dev
