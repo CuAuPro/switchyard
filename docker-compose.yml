@@ -43,8 +43,6 @@ services:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile
       - ./caddy/config:/config
       - ./caddy/data:/data
-    depends_on:
-      - switchyard
     ports:
       - "9000:80" # Disable in production.
       - "443:443"
