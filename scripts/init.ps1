@@ -48,7 +48,7 @@ Write-Host "Ensuring Caddy admin endpoint is running"
 Invoke-Compose up "--detach" caddy
 
 Write-Host "Running backend bootstrap"
-Invoke-Compose run --rm --use-aliases --entrypoint node backend dist/scripts/bootstrapSystem.js
+Invoke-Compose run --rm --use-aliases --entrypoint node switchyard dist/scripts/bootstrapSystem.js
 
 Write-Host "Done. Bring up the stack with 'docker compose up -d'."
 Write-Host "After the stack is up, open the console and complete first-run setup to create the initial admin account."

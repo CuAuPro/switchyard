@@ -40,7 +40,7 @@ Use `.env.example` as the base shared template, then apply host-local overrides 
 | `CADDY_TLS_KEY_FILE` | No | empty | Absolute path to custom TLS private key file for generated HTTPS routes (requires cert file too). |
 | `ROUTER_DOMAIN` | Yes | `switchyard.localhost` | Base domain for service and console hosts. |
 | `ROUTER_CONSOLE_SUBDOMAIN` | Yes | `console` | Console subdomain prefix. Produces `console.<ROUTER_DOMAIN>`. |
-| `CONSOLE_TARGET_ORIGIN` | Yes | `http://frontend:80` | Upstream target for console UI traffic inside generated Caddy config. |
+| `CONSOLE_TARGET_ORIGIN` | Yes | `http://switchyard:4201` | Upstream target for console UI traffic inside generated Caddy config. In production compose this points back to the combined Switchyard container, which serves the built frontend. |
 | `ROUTER_TARGET_HOST` | Yes | `http://localhost` | Host fallback for host-port targets (when container DNS is unavailable). |
 | `DOCKER_AUTOSTART` | No | `true` | If `true`, backend will create/manage workload containers via Docker CLI. |
 | `DOCKER_NETWORK` | No | empty | Docker network name for started workload containers (recommended for Caddy DNS routing). |
@@ -77,9 +77,11 @@ pnpm run dev
 Then open the frontend console and complete the first-run setup screen to create the initial admin account.
 
 ## Docker Runtime Notes
-The runtime image is intentionally slim:
-- includes `dist/`, production dependencies, and Docker CLI
+The production runtime image is intentionally compact:
+- includes backend `dist/`, production dependencies, Docker CLI, and the built frontend assets
 - includes Prisma CLI and `prisma/` migrations so `prisma migrate deploy` can run at runtime
+
+Production compose uses a single `switchyard` container for both API and console traffic. The backend serves the built Angular app from `/app/public`, while Caddy still fronts the public routes and internal subdomain routing.
 
 Operational implication:
 - run migrations during init or CI/CD before long-running startup

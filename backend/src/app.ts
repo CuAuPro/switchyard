@@ -1,6 +1,8 @@
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import path from 'path';
+import { existsSync } from 'fs';
 
 import { errorHandler } from './middleware/errorHandler.js';
 import routes from './routes/index.js';
@@ -28,6 +30,14 @@ if (docsEnabled) {
 }
 
 app.use('/api', routes);
+
+const publicDir = path.resolve(process.cwd(), 'public');
+if (existsSync(publicDir)) {
+  app.use(express.static(publicDir));
+  app.get(/^(?!\/api(?:\/|$)|\/healthz$|\/docs(?:\/|$)|\/swagger\.json$).*/, (_req, res) => {
+    res.sendFile(path.join(publicDir, 'index.html'));
+  });
+}
 
 app.use(errorHandler);
 

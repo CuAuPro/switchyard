@@ -28,6 +28,8 @@ docker compose up --build
 
 Then open the console and complete the first-run setup screen to create the initial admin account.
 
+For production-style compose with prebuilt images, use the root `scripts/init.sh` or `scripts/init.ps1` instead. Those scripts bootstrap the combined `switchyard` container before `docker compose up -d`.
+
 ## Notes
 - Run the script from Git Bash/WSL on Windows or any POSIX shell (macOS/Linux). For PowerShell-only environments, mirror the steps manually.
 - Re-run the script whenever you pull new migrations or need to refresh local bootstrap tasks.

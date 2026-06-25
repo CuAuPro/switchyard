@@ -1,7 +1,7 @@
 
 services:
-  backend:
-    image: ${BACKEND_IMAGE:-switchyard-backend:latest}
+  switchyard:
+    image: ${SWITCHYARD_IMAGE:-cuaupro/switchyard:latest}
     restart: unless-stopped
     volumes:
       - ./backend/switchyard.db:/app/switchyard.db
@@ -12,7 +12,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
       ROUTER_DOMAIN: ${ROUTER_DOMAIN:-switchyard.localhost}
       ROUTER_CONSOLE_SUBDOMAIN: ${ROUTER_CONSOLE_SUBDOMAIN:-console}
-      CONSOLE_TARGET_ORIGIN: ${CONSOLE_TARGET_ORIGIN:-http://frontend:80}
+      CONSOLE_TARGET_ORIGIN: ${CONSOLE_TARGET_ORIGIN:-http://switchyard:4201}
       CADDY_ADMIN_URL: ${CADDY_ADMIN_URL:-http://caddy:2019}
       CADDY_TLS_CERT_FILE: ${CADDY_TLS_CERT_FILE:-}
       CADDY_TLS_KEY_FILE: ${CADDY_TLS_KEY_FILE:-}
@@ -23,14 +23,6 @@ services:
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
       PORT_RANGE_START: ${PORT_RANGE_START:-4100}
       PORT_RANGE_END: ${PORT_RANGE_END:-4700}
-    networks:
-      - switchyard-net
-
-  frontend:
-    image: ${FRONTEND_IMAGE:-switchyard-frontend:latest}
-    restart: unless-stopped
-    depends_on:
-      - backend
     networks:
       - switchyard-net
 
@@ -51,6 +43,8 @@ services:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile
       - ./caddy/config:/config
       - ./caddy/data:/data
+    depends_on:
+      - switchyard
     ports:
       - "9000:80" # Disable in production.
       - "443:443"

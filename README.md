@@ -23,7 +23,7 @@ For a service named `sample-api` and domain `switchyard.localhost`:
 - `staging-sample-api.switchyard.localhost` -> non-active slot
 
 ## Quick Start (Prebuilt Images)
-Use this path when you want to run Switchyard without local Node builds.
+Use this path when you want to run Switchyard without local Node builds. Production compose runs a single `switchyard` application container plus Caddy.
 
 1. Create a workspace and pull deployment artifacts.
 ```bash
@@ -41,7 +41,7 @@ cp caddy/Caddyfile.template caddy/Caddyfile
 2. Prepare env file.
 ```bash
 cp .env.example .env
-# edit .env values for your environment (JWT_SECRET, ROUTER_DOMAIN, image tags, etc.)
+# edit .env values for your environment (JWT_SECRET, ROUTER_DOMAIN, image tag, etc.)
 # edit caddy/Caddyfile if you want custom TLS cert paths
 # Optional for generated routes: set CADDY_TLS_CERT_FILE and CADDY_TLS_KEY_FILE in .env
 ```
@@ -80,19 +80,16 @@ For prebuilt production images, run `scripts/init.sh` first; it runs the backend
 
 ## Compose Files
 - `docker-compose.yml`
-  - Uses prebuilt backend/frontend images
+  - Uses one prebuilt `switchyard` image that serves both API and console UI
   - Exposes Caddy on `9000` (HTTP), `443` (HTTPS), `2019` (admin)
 - `docker-compose.dev.yml`
-  - Builds local backend/frontend Dockerfiles
+  - Builds local backend/frontend Dockerfiles separately for development
   - Exposes Caddy on `8080` (HTTP), `8443` (HTTPS), `2019` (admin)
 
 ## Build and Publish Images
 ```bash
-# backend
-docker build -t cuaupro/switchyard-backend:latest ./backend
-
-# frontend
-docker build -t cuaupro/switchyard-frontend:latest ./frontend
+# combined production app image
+docker build -t cuaupro/switchyard:latest .
 
 # optional sample app
 docker build -t cuaupro/switchyard-sample:latest ./sample-app
@@ -100,11 +97,10 @@ docker build -t cuaupro/switchyard-sample:latest ./sample-app
 
 Push:
 ```bash
-docker push cuaupro/switchyard-backend:latest
-docker push cuaupro/switchyard-frontend:latest
+docker push cuaupro/switchyard:latest
 ```
 
-Set `BACKEND_IMAGE` and `FRONTEND_IMAGE` in `.env`, then restart compose.
+Set `SWITCHYARD_IMAGE` in `.env`, then restart compose.
 
 ## Project Docs
 - Backend internals and API details: `backend/README.md`

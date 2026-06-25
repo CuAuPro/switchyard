@@ -35,6 +35,9 @@ services:
       - caddyfile
     environment:
       CADDY_ADMIN: "0.0.0.0:2019"
+    depends_on:
+      - backend
+      - frontend
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile
       - ./caddy/config:/config

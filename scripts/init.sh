@@ -40,7 +40,7 @@ echo "Ensuring Caddy admin endpoint is running"
 compose up -d caddy
 
 echo "Running backend bootstrap"
-compose run --rm --entrypoint node backend dist/scripts/bootstrapSystem.js
+compose run --rm --entrypoint node switchyard dist/scripts/bootstrapSystem.js
 
 if [[ ${#COMPOSE_FILE_FLAG[@]} -gt 0 ]]; then
   echo "Done. Bring the stack online with '${COMPOSE_BIN} ${COMPOSE_FILE_FLAG[*]} up -d'."

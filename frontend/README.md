@@ -42,6 +42,7 @@ The frontend can run with zero extra config in most setups. These are the runtim
 
 Notes:
 - In Docker/Caddy mode, use same-origin routing through Caddy.
+- In production compose, the built frontend is served by the combined `switchyard` container and proxied by Caddy.
 - In pure local Angular dev (`pnpm start`), the app auto-targets `http://localhost:4201` and `ws://localhost:4201/ws`.
 - If you host frontend behind a different gateway, set API/WS overrides to that gateway origin.
 
