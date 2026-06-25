@@ -6,6 +6,7 @@ import {
   createServiceSchema,
   deploySchema,
   loginSchema,
+  setupInitializationSchema,
   switchSchema,
   updateServiceSchema,
 } from '../utils/validators.js';
@@ -26,6 +27,13 @@ const CurrentUserResponseSchema = registry.register(
     email: z.string().email(),
     name: z.string(),
     role: z.enum(['viewer', 'operator', 'admin']),
+  }),
+);
+
+const SetupStatusResponseSchema = registry.register(
+  'SetupStatusResponse',
+  z.object({
+    initialized: z.boolean().openapi({ example: true }),
   }),
 );
 const ServiceIdParamSchema = registry.register(
@@ -66,6 +74,47 @@ registry.registerPath({
   responses: {
     200: {
       description: 'Authentication success',
+      content: {
+        'application/json': {
+          schema: LoginResponseSchema,
+        },
+      },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/setup/status',
+  tags: ['Setup'],
+  responses: {
+    200: {
+      description: 'Whether Switchyard has been initialized with its first user',
+      content: {
+        'application/json': {
+          schema: SetupStatusResponseSchema,
+        },
+      },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/setup/initialize',
+  tags: ['Setup'],
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: setupInitializationSchema,
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Initial admin account created and authenticated',
       content: {
         'application/json': {
           schema: LoginResponseSchema,

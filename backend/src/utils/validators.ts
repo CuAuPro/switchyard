@@ -142,3 +142,21 @@ export const loginSchema = registry.register(
       example: { email: 'admin@switchyard.dev', password: 'Switchyard!123' },
     }),
 );
+
+export const setupInitializationSchema = registry.register(
+  'SetupInitializationRequest',
+  z
+    .object({
+      name: z.string().trim().min(2),
+      email: z.string().trim().email(),
+      password: z.string().min(8),
+    })
+    .openapi({
+      description: 'Initial one-time admin account creation payload.',
+      example: {
+        name: 'Switchyard Admin',
+        email: 'admin@switchyard.dev',
+        password: 'Switchyard!123',
+      },
+    }),
+);

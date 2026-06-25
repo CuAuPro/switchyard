@@ -68,15 +68,16 @@ export class AuthService {
         throwOnError: true as const,
       }),
     ).pipe(
-      tap((res) => {
-        const data = res as unknown as LoginResponse;
-        this.token.set(data.token);
-        this.role.set(data.role);
-        this.name.set(data.name);
-        this.profileLoaded = true;
-        this.persistSession({ token: data.token, role: data.role, name: data.name });
-      }),
+      tap((res) => this.setSession(res as unknown as LoginResponse)),
     );
+  }
+
+  setSession(session: LoginResponse) {
+    this.token.set(session.token);
+    this.role.set(session.role);
+    this.name.set(session.name);
+    this.profileLoaded = true;
+    this.persistSession({ token: session.token, role: session.role, name: session.name });
   }
 
   logout() {

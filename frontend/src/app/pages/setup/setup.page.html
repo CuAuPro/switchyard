@@ -1,0 +1,41 @@
+<div class="setup-shell">
+  <section class="brand-panel">
+    <div class="glow"></div>
+    <h1>Switchyard</h1>
+    <p>Initialize the control plane before the first deployment.</p>
+    <ul>
+      <li>Create the first administrator account</li>
+      <li>Remove the need for seeded default credentials</li>
+      <li>Start routing changes from the dashboard immediately</li>
+    </ul>
+  </section>
+
+  <form class="setup-card" [formGroup]="setupForm" (ngSubmit)="submit()">
+    <header>
+      <h2>First-run setup</h2>
+      <p>Create the initial administrator account for this Switchyard instance.</p>
+    </header>
+
+    <label>
+      <span>Name</span>
+      <input formControlName="name" type="text" placeholder="Switchyard Admin" />
+    </label>
+
+    <label>
+      <span>Email</span>
+      <input formControlName="email" type="email" placeholder="admin@switchyard.dev" />
+    </label>
+
+    <label>
+      <span>Password</span>
+      <input formControlName="password" type="password" placeholder="........" />
+    </label>
+
+    <button type="submit" [disabled]="setupForm.invalid || loading">
+      <span *ngIf="!loading">Create admin account</span>
+      <span *ngIf="loading">Initializing...</span>
+    </button>
+
+    <div class="error" *ngIf="error">{{ error }}</div>
+  </form>
+</div>

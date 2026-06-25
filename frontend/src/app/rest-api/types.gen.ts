@@ -181,6 +181,15 @@ export type LoginRequest = {
     password: string;
 };
 
+/**
+ * Initial one-time admin account creation payload.
+ */
+export type SetupInitializationRequest = {
+    name: string;
+    email: string;
+    password: string;
+};
+
 export type LoginResponse = {
     token: string;
     role: 'viewer' | 'operator' | 'admin';
@@ -192,6 +201,10 @@ export type CurrentUserResponse = {
     email: string;
     name: string;
     role: 'viewer' | 'operator' | 'admin';
+};
+
+export type SetupStatusResponse = {
+    initialized: boolean;
 };
 
 export type ServiceIdParam = {
@@ -222,6 +235,38 @@ export type PostApiAuthLoginResponses = {
 };
 
 export type PostApiAuthLoginResponse = PostApiAuthLoginResponses[keyof PostApiAuthLoginResponses];
+
+export type GetApiSetupStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/setup/status';
+};
+
+export type GetApiSetupStatusResponses = {
+    /**
+     * Whether Switchyard has been initialized with its first user
+     */
+    200: SetupStatusResponse;
+};
+
+export type GetApiSetupStatusResponse = GetApiSetupStatusResponses[keyof GetApiSetupStatusResponses];
+
+export type PostApiSetupInitializeData = {
+    body?: SetupInitializationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/setup/initialize';
+};
+
+export type PostApiSetupInitializeResponses = {
+    /**
+     * Initial admin account created and authenticated
+     */
+    201: LoginResponse;
+};
+
+export type PostApiSetupInitializeResponse = PostApiSetupInitializeResponses[keyof PostApiSetupInitializeResponses];
 
 export type GetApiServicesData = {
     body?: never;

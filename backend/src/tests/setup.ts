@@ -26,8 +26,11 @@ jest.mock('../lib/prisma', () => {
         create: jest.fn(),
       },
       user: {
+        count: jest.fn(),
+        create: jest.fn(),
         findUnique: jest.fn(),
       },
+      $transaction: jest.fn(),
       $disconnect: jest.fn(),
     },
     disconnectPrisma: jest.fn(),

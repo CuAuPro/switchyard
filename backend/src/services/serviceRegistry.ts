@@ -776,6 +776,7 @@ export const startEnvironment = async (input: EnvironmentToggleInput, actor: Act
   const usedPorts = await gatherUsedPorts(environment.id);
   const hostPort = await reserveHostPort(parsed.hostPort, usedPorts);
   const containerName = parsed.containerName ?? buildContainerName(service.name, environment.label);
+  const serviceRecord = service as unknown as Record<string, unknown>;
 
   const envVars = {
     ...(parsed.envVars ?? {}),
@@ -795,7 +796,11 @@ export const startEnvironment = async (input: EnvironmentToggleInput, actor: Act
     containerPort: parsed.appPort,
     env: envVars,
     network: envConfig.dockerNetwork || undefined,
-    registryAuth: buildRegistryAuth(service),
+    registryAuth: buildRegistryAuth({
+      registryHost: readOptionalStringField(serviceRecord, 'registryHost'),
+      registryUsername: readOptionalStringField(serviceRecord, 'registryUsername'),
+      registryPassword: readOptionalStringField(serviceRecord, 'registryPassword'),
+    }),
   });
 
   const updatedMetadata = mergeMetadata(environment.metadata, {

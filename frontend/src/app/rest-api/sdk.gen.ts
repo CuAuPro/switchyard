@@ -2,7 +2,7 @@
 
 import type { Client, Options as Options2, TDataShape } from './client';
 import { client } from './client.gen';
-import type { DeleteApiServicesByServiceIdData, DeleteApiServicesByServiceIdEnvironmentsByLabelData, DeleteApiServicesByServiceIdEnvironmentsByLabelResponses, DeleteApiServicesByServiceIdResponses, GetApiAuthMeData, GetApiAuthMeResponses, GetApiServicesData, GetApiServicesResponses, GetApiSystemStatsData, GetApiSystemStatsResponses, PatchApiServicesByServiceIdData, PatchApiServicesByServiceIdResponses, PostApiAuthLoginData, PostApiAuthLoginResponses, PostApiServicesByServiceIdDeploymentsData, PostApiServicesByServiceIdDeploymentsResponses, PostApiServicesByServiceIdEnvironmentsByLabelStartData, PostApiServicesByServiceIdEnvironmentsByLabelStartResponses, PostApiServicesByServiceIdEnvironmentsByLabelStopData, PostApiServicesByServiceIdEnvironmentsByLabelStopResponses, PostApiServicesByServiceIdSwitchData, PostApiServicesByServiceIdSwitchResponses, PostApiServicesData, PostApiServicesResponses } from './types.gen';
+import type { DeleteApiServicesByServiceIdData, DeleteApiServicesByServiceIdEnvironmentsByLabelData, DeleteApiServicesByServiceIdEnvironmentsByLabelResponses, DeleteApiServicesByServiceIdResponses, GetApiAuthMeData, GetApiAuthMeResponses, GetApiServicesData, GetApiServicesResponses, GetApiSetupStatusData, GetApiSetupStatusResponses, GetApiSystemStatsData, GetApiSystemStatsResponses, PatchApiServicesByServiceIdData, PatchApiServicesByServiceIdResponses, PostApiAuthLoginData, PostApiAuthLoginResponses, PostApiServicesByServiceIdDeploymentsData, PostApiServicesByServiceIdDeploymentsResponses, PostApiServicesByServiceIdEnvironmentsByLabelStartData, PostApiServicesByServiceIdEnvironmentsByLabelStartResponses, PostApiServicesByServiceIdEnvironmentsByLabelStopData, PostApiServicesByServiceIdEnvironmentsByLabelStopResponses, PostApiServicesByServiceIdSwitchData, PostApiServicesByServiceIdSwitchResponses, PostApiServicesData, PostApiServicesResponses, PostApiSetupInitializeData, PostApiSetupInitializeResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean> = Options2<TData, ThrowOnError> & {
     /**
@@ -20,6 +20,17 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 
 export const postApiAuthLogin = <ThrowOnError extends boolean = false>(options?: Options<PostApiAuthLoginData, ThrowOnError>) => (options?.client ?? client).post<PostApiAuthLoginResponses, unknown, ThrowOnError>({
     url: '/api/auth/login',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+export const getApiSetupStatus = <ThrowOnError extends boolean = false>(options?: Options<GetApiSetupStatusData, ThrowOnError>) => (options?.client ?? client).get<GetApiSetupStatusResponses, unknown, ThrowOnError>({ url: '/api/setup/status', ...options });
+
+export const postApiSetupInitialize = <ThrowOnError extends boolean = false>(options?: Options<PostApiSetupInitializeData, ThrowOnError>) => (options?.client ?? client).post<PostApiSetupInitializeResponses, unknown, ThrowOnError>({
+    url: '/api/setup/initialize',
     ...options,
     headers: {
         'Content-Type': 'application/json',
