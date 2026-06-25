@@ -6,6 +6,7 @@ const isLocalNgServe = isStrictLocalHost && port === '4200';
 
 const configuredApiBase = (window as any).__SWITCHYARD_API_BASE__ as string | undefined;
 const configuredWsBase = (window as any).__SWITCHYARD_WS_BASE__ as string | undefined;
+const configuredRouterDomain = (window as any).__SWITCHYARD_ROUTER_DOMAIN__ as string | undefined;
 
 const httpBase =
   configuredApiBase ??
@@ -18,4 +19,7 @@ const wsBase =
 export const appEnv = {
   apiBaseUrl: `${httpBase}/api`,
   wsBaseUrl: `${wsBase}/ws`,
+  routerDomain:
+    configuredRouterDomain?.replace(/^\./, '') ||
+    (isLocalNgServe ? 'switchyard.localhost' : hostname.startsWith('console.') ? hostname.slice('console.'.length) : hostname),
 };

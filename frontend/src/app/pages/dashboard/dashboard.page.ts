@@ -11,6 +11,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { RealtimeService } from '../../core/services/realtime.service';
 import { RealtimeEvent } from '../../core/models/events.model';
 import { SnackbarService, SnackbarVariant } from '../../core/services/snackbar.service';
+import { appEnv } from '../../core/config/app-env';
 import { ServiceMetadataModalComponent } from '../../shared/components/service-metadata-modal/service-metadata-modal.component';
 
 @Component({
@@ -1006,11 +1007,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
   }
 
   private routerDomain() {
-    const hostname = window.location.hostname;
-    if (hostname.startsWith('console.')) {
-      return hostname.slice('console.'.length);
-    }
-    return hostname;
+    return appEnv.routerDomain;
   }
 
   private routerPort() {
