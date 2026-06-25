@@ -25,6 +25,10 @@ function monacoAssetUrl(path: string) {
   return new URL(`assets/monaco/vs/${path}`, document.baseURI).toString();
 }
 
+function monacoBasePath() {
+  return monacoAssetUrl('').replace(/\/$/, '');
+}
+
 function getMonacoRequire(): MonacoLoader | undefined {
   const candidate = (globalThis as typeof globalThis & { require?: unknown }).require;
   if (!candidate || typeof candidate !== 'function') {
@@ -89,7 +93,7 @@ async function loadMonaco() {
 
       monacoRequire.config({
         paths: {
-          vs: monacoAssetUrl(''),
+          vs: monacoBasePath(),
         },
       });
 
