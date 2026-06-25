@@ -423,6 +423,12 @@
   border-radius: 1.25rem;
 }
 
+.log-scroll {
+  max-height: 18.5rem;
+  overflow-y: auto;
+  padding-right: 0.35rem;
+}
+
 .log-list {
   display: grid;
   gap: 0.35rem;

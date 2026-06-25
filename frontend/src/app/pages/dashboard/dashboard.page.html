@@ -495,6 +495,7 @@
               </ng-template>
 
               @if (!isActivityCollapsed(service.id)) {
+                <div class="log-scroll">
                 <div class="log-list">
                   @for (activity of service.activities; track activity.id) {
                     <div class="log-entry">
@@ -507,6 +508,7 @@
                   } @empty {
                     <p class="empty-copy">No activity yet.</p>
                   }
+                </div>
                 </div>
               }
             </p-card>
