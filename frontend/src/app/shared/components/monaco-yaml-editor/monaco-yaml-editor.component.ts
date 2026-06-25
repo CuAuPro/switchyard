@@ -99,7 +99,7 @@ async function loadMonaco() {
 
       return new Promise<MonacoApi>((resolve, reject) => {
         monacoRequire(
-          ['vs/editor/editor.main', 'vs/basic-languages/yaml/yaml.contribution'],
+          ['vs/editor/editor.main', 'vs/basic-languages/monaco.contribution'],
           () => {
             if (!window.monaco) {
               reject(new Error('Monaco did not initialize'));
