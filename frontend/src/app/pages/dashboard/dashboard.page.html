@@ -219,49 +219,43 @@
                     </div>
                   }
                 </div>
-                <button
-                  pButton
-                  type="button"
-                  severity="secondary"
-                  [text]="true"
-                  [label]="isServiceCollapsed(service.id) ? 'Expand app' : 'Collapse app'"
-                  (click)="toggleServiceCard(service.id)"
-                ></button>
+                <div class="service-head-controls">
+                  @if (isOperator()) {
+                    <button
+                      pButton
+                      type="button"
+                      icon="pi pi-cog"
+                      label="Edit metadata"
+                      [disabled]="!canEditService(service)"
+                      [pTooltip]="serviceEditTooltip(service)"
+                      tooltipPosition="top"
+                      (click)="openMetadataModal(service.id)"
+                    ></button>
+                    <button
+                      pButton
+                      type="button"
+                      severity="danger"
+                      [outlined]="true"
+                      icon="pi pi-trash"
+                      [label]="deleting() ? 'Removing...' : 'Delete service'"
+                      [loading]="deleting()"
+                      (click)="deleteService(service)"
+                    ></button>
+                  }
+                  <button
+                    pButton
+                    type="button"
+                    severity="secondary"
+                    [text]="true"
+                    [label]="isServiceCollapsed(service.id) ? 'Expand app' : 'Collapse app'"
+                    (click)="toggleServiceCard(service.id)"
+                  ></button>
+                </div>
               </div>
             </div>
           </ng-template>
 
           @if (!isServiceCollapsed(service.id)) {
-            @if (isOperator()) {
-              <div class="service-toolbar">
-                <p-message severity="secondary" icon="pi pi-lock">
-                  Stop both slots to edit runtime metadata.
-                </p-message>
-                <div class="inline-actions">
-                  <button
-                    pButton
-                    type="button"
-                    icon="pi pi-cog"
-                    label="Edit metadata"
-                    [disabled]="!canEditService(service)"
-                    [pTooltip]="serviceEditTooltip(service)"
-                    tooltipPosition="top"
-                    (click)="openMetadataModal(service.id)"
-                  ></button>
-                  <button
-                    pButton
-                    type="button"
-                    severity="danger"
-                    [outlined]="true"
-                    icon="pi pi-trash"
-                    [label]="deleting() ? 'Removing...' : 'Delete service'"
-                    [loading]="deleting()"
-                    (click)="deleteService(service)"
-                  ></button>
-                </div>
-              </div>
-            }
-
             <div class="env-grid">
               @for (env of orderedEnvironments(service); track env.id) {
                 <p-card class="env-card" [styleClass]="env.isActive ? 'env-card env-card-active' : 'env-card'">
