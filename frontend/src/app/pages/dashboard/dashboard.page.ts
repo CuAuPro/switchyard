@@ -22,6 +22,8 @@ import { ServiceMetadataModalComponent } from '../../shared/components/service-m
 })
 export class DashboardPageComponent implements OnInit, OnDestroy {
   private static readonly SERVICE_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+  private static readonly SAMPLE_IMAGE = 'cuaupro/switchyard-sample:latest';
+  private static readonly SAMPLE_COMPOSE_SERVICE = 'app';
   systemStats = signal<SystemStatsPayload | null>(null);
   systemStatsLoading = signal(false);
   systemStatsError = signal<string | null>(null);
@@ -77,7 +79,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       registryUsername: [''],
       registryPassword: [''],
       runtimeKind: ['docker' as RuntimeKind, Validators.required],
-      dockerImage: ['cuaupro/switchyard-sample:latest'],
+      dockerImage: [DashboardPageComponent.SAMPLE_IMAGE],
       composeYaml: [''],
       composeService: [''],
       composeProjectName: [''],
@@ -235,7 +237,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
             registryUsername: '',
             registryPassword: '',
             runtimeKind: 'docker',
-            dockerImage: 'cuaupro/switchyard-sample:latest',
+            dockerImage: DashboardPageComponent.SAMPLE_IMAGE,
             composeYaml: '',
             composeService: '',
             composeProjectName: '',
@@ -775,6 +777,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
 
   onCreateRuntimeChange() {
     this.syncRuntimePortValue(this.createServiceForm, this.createServiceForm.get('runtimeKind')?.value as RuntimeKind);
+    this.syncComposeExample(this.createServiceForm);
   }
 
   onCreateNameInput() {
@@ -790,6 +793,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     const form = this.envForms.get(environmentId);
     if (!form) return;
     this.syncRuntimePortValue(form, form.get('runtimeKind')?.value as RuntimeKind);
+    this.syncComposeExample(form);
   }
 
   private parseEnvVarsText(raw: string): Record<string, string> | undefined {
@@ -1008,6 +1012,36 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     if (!currentPort) {
       appPortControl.patchValue(4000, { emitEvent: false });
     }
+  }
+
+  private syncComposeExample(form: FormGroup) {
+    const runtimeKind = form.get('runtimeKind')?.value as RuntimeKind | undefined;
+    if (runtimeKind !== 'docker-compose') return;
+    const composeYamlControl = form.get('composeYaml');
+    const composeServiceControl = form.get('composeService');
+    const dockerImageControl = form.get('dockerImage');
+    if (!composeYamlControl || !composeServiceControl) return;
+
+    const composeYaml = String(composeYamlControl.value ?? '').trim();
+    const composeService = String(composeServiceControl.value ?? '').trim();
+    const image = String(dockerImageControl?.value ?? '').trim() || DashboardPageComponent.SAMPLE_IMAGE;
+
+    if (!composeService) {
+      composeServiceControl.patchValue(DashboardPageComponent.SAMPLE_COMPOSE_SERVICE, { emitEvent: false });
+    }
+    if (!composeYaml) {
+      composeYamlControl.patchValue(this.buildSampleComposeYaml(image), { emitEvent: false });
+    }
+  }
+
+  private buildSampleComposeYaml(image: string) {
+    return [
+      'services:',
+      `  ${DashboardPageComponent.SAMPLE_COMPOSE_SERVICE}:`,
+      `    image: ${image}`,
+      '    expose:',
+      '      - "4000"',
+    ].join('\n');
   }
 
   private normalizeServiceName(value: string) {
