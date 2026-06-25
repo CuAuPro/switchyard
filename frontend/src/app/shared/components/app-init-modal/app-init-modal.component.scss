@@ -2,30 +2,6 @@
   display: block;
 }
 
-.dialog-heading {
-  display: flex;
-  gap: 1rem;
-  align-items: flex-start;
-
-  .eyebrow {
-    margin: 0 0 0.4rem;
-    text-transform: uppercase;
-    letter-spacing: 0.18em;
-    font-size: 0.72rem;
-    color: #475569;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 1.45rem;
-  }
-
-  p {
-    margin: 0.4rem 0 0;
-    color: #475569;
-  }
-}
-
 .init-form {
   display: flex;
   flex-direction: column;
@@ -53,11 +29,4 @@
 
 .compose-editor {
   min-height: 18rem;
-  font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
 }

@@ -1,115 +1,21 @@
-.setup-shell {
-  min-height: 100vh;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 2rem;
-  align-items: center;
-  padding: clamp(2rem, 5vw, 6rem);
-  color: #0f172a;
-}
-
-.brand-panel {
-  padding: clamp(2rem, 5vw, 3rem);
-  border-radius: 1.75rem;
+.setup-brand-panel {
   background:
     linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(237, 242, 252, 0.92)),
     linear-gradient(135deg, rgba(14, 165, 233, 0.08), rgba(37, 99, 235, 0.08));
-  border: 1px solid rgba(148, 163, 184, 0.25);
-
-  h1 {
-    font-size: clamp(2.8rem, 5vw, 4.25rem);
-    margin: 0.25rem 0 0.75rem;
-    letter-spacing: -0.04em;
-  }
-
-  p {
-    margin: 0;
-    max-width: 42rem;
-    color: #334155;
-    line-height: 1.6;
-  }
 }
 
-.panel-kicker {
-  display: inline-flex;
-  padding: 0.45rem 0.8rem;
-  border-radius: 999px;
+.setup-panel-kicker {
   background: rgba(14, 165, 233, 0.08);
   color: #0369a1;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  font-size: 0.72rem;
-  font-weight: 700;
 }
 
-.feature-list {
-  display: grid;
-  gap: 1rem;
-  margin-top: 2rem;
-
-  div {
-    display: grid;
-    gap: 0.3rem;
-    padding: 1rem 1.1rem;
-    border-radius: 1rem;
-    background: rgba(255, 255, 255, 0.64);
-    border: 1px solid rgba(148, 163, 184, 0.2);
-  }
-}
-
-.setup-card {
-  border-radius: 1.75rem;
-  overflow: hidden;
-}
-
-.card-head {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 2rem 2rem 0;
-
+.setup-card-head {
   .pi {
-    font-size: 1.25rem;
     color: #0369a1;
     background: rgba(14, 165, 233, 0.08);
-    border-radius: 1rem;
-    padding: 1rem;
   }
-
-  h2 {
-    margin: 0;
-  }
-
-  p {
-    margin: 0.3rem 0 0;
-    color: #64748b;
-  }
-}
-
-.form-shell {
-  display: flex;
-  flex-direction: column;
-  gap: 1.1rem;
-  padding: 1.4rem 2rem 2rem;
 }
 
 .submit-button {
   margin-top: 0.4rem;
-}
-
-.footer-note {
-  margin: 0;
-  font-size: 0.88rem;
-  color: #64748b;
-}
-
-@media (max-width: 900px) {
-  .setup-shell {
-    align-items: stretch;
-  }
-
-  .card-head,
-  .form-shell {
-    padding-inline: 1.35rem;
-  }
 }

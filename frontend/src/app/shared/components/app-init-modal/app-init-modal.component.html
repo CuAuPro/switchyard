@@ -10,7 +10,7 @@
   (visibleChange)="!$event && close()"
 >
   <ng-template #header>
-    <div class="dialog-heading">
+    <div class="app-dialog-head">
       <div>
         <p class="eyebrow">Application Bootstrap</p>
         <h2>{{ title }}</h2>
@@ -80,7 +80,7 @@
           formControlName="composeYaml"
           rows="14"
           spellcheck="false"
-          class="compose-editor"
+          class="app-code-editor compose-editor"
         ></textarea>
         <label for="compose-yaml">docker-compose.yaml</label>
       </p-floatlabel>
@@ -128,7 +128,7 @@
   </form>
 
   <ng-template #footer>
-    <div class="dialog-actions">
+    <div class="app-dialog-actions">
       <button pButton type="button" severity="secondary" text="true" label="Cancel" (click)="close()" [disabled]="creating"></button>
       <button
         pButton

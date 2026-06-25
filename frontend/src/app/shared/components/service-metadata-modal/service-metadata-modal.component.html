@@ -9,7 +9,7 @@
   (visibleChange)="!$event && close()"
 >
   <ng-template #header>
-    <div class="dialog-head">
+    <div class="app-dialog-head">
       <div>
         <p class="eyebrow">Metadata</p>
         <h2>{{ title }}</h2>
@@ -69,7 +69,7 @@
   </form>
 
   <ng-template #footer>
-    <div class="dialog-actions">
+    <div class="app-dialog-actions">
       <button pButton type="button" severity="secondary" text="true" label="Cancel" (click)="close()"></button>
       <button pButton type="button" label="{{ submitLabel }}" (click)="submit()" [disabled]="submitDisabled"></button>
     </div>

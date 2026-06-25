@@ -1,10 +1,10 @@
-<div class="login-shell">
-  <section class="brand-panel surface-card">
-    <span class="panel-kicker">Enterprise Rollout Control</span>
+<div class="auth-shell login-shell">
+  <section class="auth-brand-panel login-brand-panel surface-card">
+    <span class="auth-panel-kicker login-panel-kicker">Enterprise Rollout Control</span>
     <h1>Switchyard</h1>
     <p>Blue/green orchestration for Docker and Compose with routing, health visibility, and controlled traffic moves.</p>
 
-    <div class="feature-list">
+    <div class="auth-feature-list">
       <div>
         <strong>Realtime posture</strong>
         <span>Track slot health and container state without leaving the dashboard.</span>
@@ -20,9 +20,9 @@
     </div>
   </section>
 
-  <p-card class="login-card surface-card">
+  <p-card class="auth-card surface-card">
     <ng-template #header>
-      <div class="card-head">
+      <div class="auth-card-head login-card-head">
         <span class="pi pi-lock"></span>
         <div>
           <h2>Operator sign in</h2>
@@ -31,7 +31,7 @@
       </div>
     </ng-template>
 
-    <form class="form-shell" [formGroup]="loginForm" (ngSubmit)="submit()">
+    <form class="auth-form-shell" [formGroup]="loginForm" (ngSubmit)="submit()">
       @if (info) {
         <p-message severity="warn" icon="pi pi-clock">
           {{ info }}
@@ -68,7 +68,7 @@
 
     <ng-template #footer>
       <p-divider />
-      <p class="footer-note">Session expiration returns you here automatically and clears the stored token.</p>
+      <p class="auth-footer-note">Session expiration returns you here automatically and clears the stored token.</p>
     </ng-template>
   </p-card>
 </div>

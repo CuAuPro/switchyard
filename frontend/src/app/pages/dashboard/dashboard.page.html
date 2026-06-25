@@ -341,7 +341,7 @@
                     (visibleChange)="!$event && closeEnvConfigModal()"
                   >
                     <ng-template #header>
-                      <div class="dialog-head">
+                      <div class="app-dialog-head">
                         <div>
                           <p class="eyebrow">Configure</p>
                           <h3>{{ service.name }} - {{ slotName(env) }}</h3>
@@ -372,7 +372,7 @@
                         </p-floatlabel>
 
                         <p-floatlabel variant="on">
-                          <textarea pTextarea [attr.id]="'compose-yaml-' + env.id" formControlName="composeYaml" rows="12" readonly class="compose-editor"></textarea>
+                          <textarea pTextarea [attr.id]="'compose-yaml-' + env.id" formControlName="composeYaml" rows="12" readonly class="app-code-editor compose-editor"></textarea>
                           <label [for]="'compose-yaml-' + env.id">docker-compose.yaml</label>
                         </p-floatlabel>
                       }
@@ -384,7 +384,7 @@
                     </form>
 
                     <ng-template #footer>
-                      <div class="dialog-actions">
+                      <div class="app-dialog-actions">
                         <button
                           pButton
                           type="button"
@@ -421,7 +421,7 @@
                     (visibleChange)="!$event && closeStopProdModal()"
                   >
                     <ng-template #header>
-                      <div class="dialog-head">
+                      <div class="app-dialog-head">
                         <div>
                           <p class="eyebrow">Active Slot</p>
                           <h3>Stop production slot?</h3>
@@ -431,7 +431,7 @@
                     </ng-template>
 
                     <ng-template #footer>
-                      <div class="dialog-actions">
+                      <div class="app-dialog-actions">
                         <button
                           pButton
                           type="button"
