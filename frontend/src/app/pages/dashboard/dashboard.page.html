@@ -374,7 +374,7 @@
                       </p-message>
 
                       @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker') {
-                        <p-floatlabel variant="on">
+                        <p-floatlabel variant="on" class="field-span-full">
                           <input pInputText [attr.id]="'docker-image-' + env.id" formControlName="dockerImage" readonly />
                           <label [for]="'docker-image-' + env.id">Docker image</label>
                         </p-floatlabel>
@@ -395,7 +395,7 @@
                         </div>
                       }
 
-                      <p-floatlabel variant="on">
+                      <p-floatlabel variant="on" class="field-span-full">
                         <textarea pTextarea [attr.id]="'env-vars-' + env.id" formControlName="envVarsText" rows="5"></textarea>
                         <label [for]="'env-vars-' + env.id">Extra env vars (KEY=VALUE)</label>
                       </p-floatlabel>
