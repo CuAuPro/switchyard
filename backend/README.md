@@ -36,9 +36,6 @@ Use `backend/.env.host.example` or `backend/.env.docker.example` as the base.
 | `DATABASE_URL` | Yes | `file:./switchyard.db` | Prisma datasource URL. Supports SQLite (`file:`) and PostgreSQL (`postgresql://...`). |
 | `JWT_SECRET` | Yes | `dev-secret-change-me` | Secret used to sign JWT tokens. Set a strong value in non-dev environments. |
 | `JWT_EXPIRES_IN` | No | `1h` | JWT TTL (for example `15m`, `1h`, `24h`). |
-| `ADMIN_EMAIL` | No | `admin@switchyard.dev` | Email used by `pnpm run seed` for the bootstrap admin account. |
-| `ADMIN_NAME` | No | `Switchyard Admin` | Display name used by `pnpm run seed` for the bootstrap admin account. |
-| `ADMIN_PASSWORD` | No | `Switchyard!123` | Password used by `pnpm run seed` for the bootstrap admin account (min 8 chars). |
 | `CADDY_ADMIN_URL` | Yes | `http://caddy:2019` | Caddy admin API endpoint used when pushing generated router configs. |
 | `CADDY_TLS_CERT_FILE` | No | empty | Absolute path to custom TLS certificate file for generated HTTPS routes (requires key file too). |
 | `CADDY_TLS_KEY_FILE` | No | empty | Absolute path to custom TLS private key file for generated HTTPS routes (requires cert file too). |
@@ -61,9 +58,10 @@ cd backend
 cp .env.host.example .env
 pnpm install
 pnpm exec prisma migrate dev --name init
-pnpm run seed
 pnpm run dev
 ```
+
+Then open the frontend console and complete the first-run setup screen to create the initial admin account.
 
 ## Docker Runtime Notes
 The runtime image is intentionally slim:
@@ -71,11 +69,10 @@ The runtime image is intentionally slim:
 - includes Prisma CLI and `prisma/` migrations so `prisma migrate deploy` can run at runtime
 
 Operational implication:
-- run migrations/seed during init or CI/CD before long-running startup
+- run migrations during init or CI/CD before long-running startup
 - example:
 ```bash
 docker compose run --rm --entrypoint /bin/sh backend -lc "./node_modules/.bin/prisma migrate deploy"
-docker compose run --rm --entrypoint node backend dist/utils/seed.js
 ```
 
 For host Docker control from the backend container, mount:
@@ -88,7 +85,6 @@ And set:
 ## Key Env Vars
 - `DATABASE_URL`
 - `JWT_SECRET`
-- `ADMIN_EMAIL` / `ADMIN_PASSWORD`
 - `CADDY_ADMIN_URL`
 - `ROUTER_DOMAIN`
 - `ROUTER_CONSOLE_SUBDOMAIN`
@@ -112,7 +108,6 @@ Generated Caddy routes include:
 - `pnpm run test` - Jest test suite
 - `pnpm run prisma:generate` - regenerate Prisma client
 - `pnpm run prisma:migrate` - run Prisma migrate dev
-- `pnpm run seed` - seed default data
 - `pnpm run caddyfile` - regenerate and push Caddy config
 - `pnpm run swagger:generate` - rebuild OpenAPI specs
 

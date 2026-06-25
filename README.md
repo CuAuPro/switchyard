@@ -40,14 +40,14 @@ cp caddy/Caddyfile.template caddy/Caddyfile
 
 2. Prepare env file.
 ```bash
-# edit .env values for your environment (JWT_SECRET, ADMIN_EMAIL/ADMIN_PASSWORD, ROUTER_DOMAIN, image tags, etc.)
+# edit .env values for your environment (JWT_SECRET, ROUTER_DOMAIN, image tags, etc.)
 # edit caddy/Caddyfile if you want custom TLS cert paths
 # Optional for generated routes: set CADDY_TLS_CERT_FILE and CADDY_TLS_KEY_FILE in .env
 ```
 
 `caddy/Caddyfile` is local-only (gitignored). Commit shared defaults in `caddy/Caddyfile.template`.
 
-3. Initialize database + seed + router.
+3. Initialize database + router.
 ```bash
 # Linux/macOS
 ./scripts/init.sh
@@ -64,10 +64,7 @@ docker compose up -d
 5. Open console.
 - Production compose default: `http://console.switchyard.localhost:9000`
 - Dev compose default: `http://console.switchyard.localhost:8080`
-
-Default credentials:
-- `ADMIN_EMAIL` from `.env` (default: `admin@switchyard.dev`)
-- `ADMIN_PASSWORD` from `.env` (default: `Switchyard!123`)
+- Complete the first-run setup screen to create the initial admin account.
 
 ## Local Development
 For full local development (build/test/edit backend + frontend), use:
@@ -76,9 +73,9 @@ For full local development (build/test/edit backend + frontend), use:
 ./scripts/init-local.sh
 ```
 
-This script installs dependencies, runs migrations, seeds data, ensures Docker network setup, starts Caddy (dev compose), and pushes the generated router config.
+This script installs dependencies, runs migrations, ensures Docker network setup, starts Caddy (dev compose), and pushes the generated router config.
 
-For prebuilt production images, run `scripts/init.sh` first; it runs `prisma migrate deploy` before seed/router push.
+For prebuilt production images, run `scripts/init.sh` first; it runs `prisma migrate deploy` before the router push.
 
 ## Compose Files
 - `docker-compose.yml`
