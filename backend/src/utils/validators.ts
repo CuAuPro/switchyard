@@ -14,27 +14,9 @@ const normalizeServiceName = (value: string) =>
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
 
-const extractComposeServicePorts = (composeYaml: string, composeService?: string) => {
-  const parsed = YAML.parse(composeYaml);
-  const services =
-    parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>).services
-      : undefined;
-  if (!services || typeof services !== 'object' || Array.isArray(services)) {
-    return { services: undefined, ports: [] as number[] };
-  }
-
-  const serviceConfig =
-    composeService && composeService in (services as Record<string, unknown>)
-      ? (services as Record<string, unknown>)[composeService]
-      : undefined;
-  if (!serviceConfig || typeof serviceConfig !== 'object' || Array.isArray(serviceConfig)) {
-    return { services, ports: [] as number[] };
-  }
-
+const extractComposeServicePorts = (serviceConfig: Record<string, unknown>) => {
   const detectedPorts = new Set<number>();
-  const record = serviceConfig as Record<string, unknown>;
-  const ports = Array.isArray(record.ports) ? record.ports : [];
+  const ports = Array.isArray(serviceConfig.ports) ? serviceConfig.ports : [];
   for (const entry of ports) {
     if (typeof entry === 'number' && Number.isInteger(entry) && entry > 0) {
       detectedPorts.add(entry);
@@ -56,7 +38,7 @@ const extractComposeServicePorts = (composeYaml: string, composeService?: string
     }
   }
 
-  const expose = Array.isArray(record.expose) ? record.expose : [];
+  const expose = Array.isArray(serviceConfig.expose) ? serviceConfig.expose : [];
   for (const entry of expose) {
     if (typeof entry === 'number' && Number.isInteger(entry) && entry > 0) {
       detectedPorts.add(entry);
@@ -66,7 +48,32 @@ const extractComposeServicePorts = (composeYaml: string, composeService?: string
     }
   }
 
-  return { services, ports: [...detectedPorts].sort((a, b) => a - b) };
+  return [...detectedPorts].sort((a, b) => a - b);
+};
+
+const extractComposePublishedServices = (composeYaml: string) => {
+  const parsed = YAML.parse(composeYaml);
+  const services =
+    parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>).services
+      : undefined;
+  if (!services || typeof services !== 'object' || Array.isArray(services)) {
+    return { services: undefined, routableServices: [] as string[], ambiguousServices: [] as string[] };
+  }
+
+  const routableServices: string[] = [];
+  const ambiguousServices: string[] = [];
+  for (const [serviceName, rawConfig] of Object.entries(services as Record<string, unknown>)) {
+    if (!rawConfig || typeof rawConfig !== 'object' || Array.isArray(rawConfig)) continue;
+    const ports = extractComposeServicePorts(rawConfig as Record<string, unknown>);
+    if (ports.length === 1) {
+      routableServices.push(serviceName);
+    } else if (ports.length > 1) {
+      ambiguousServices.push(`${serviceName} (${ports.join(', ')})`);
+    }
+  }
+
+  return { services, routableServices, ambiguousServices };
 };
 
 const healthEndpointField = z
@@ -86,7 +93,6 @@ const envVarsField = z.record(z.string(), z.string());
 const registryField = z.string().trim().min(1);
 const runtimeKindField = z.enum(['docker', 'docker-compose']);
 const composeYamlField = z.string().trim().min(1);
-const composeServiceField = z.string().trim().min(1);
 const composeProjectNameField = z.string().trim().min(1);
 const environmentConfigSchema = z
   .object({
@@ -94,7 +100,7 @@ const environmentConfigSchema = z
     runtimeKind: runtimeKindField.optional(),
     dockerImage: z.string().min(3).optional(),
     composeYaml: composeYamlField.optional(),
-    composeService: composeServiceField.optional(),
+    composeService: z.string().trim().min(1).optional(),
     composeProjectName: composeProjectNameField.optional(),
     appPort: z.number().int().min(1).max(65535).optional(),
     weightPercent: z.number().min(0).max(100).optional(),
@@ -120,39 +126,26 @@ const environmentConfigSchema = z
         path: ['composeYaml'],
       });
     }
-    if (!env.composeService) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'composeService is required when runtimeKind is docker-compose',
-        path: ['composeService'],
-      });
-    }
     if (env.composeYaml) {
       try {
-        const { services, ports } = extractComposeServicePorts(env.composeYaml, env.composeService);
+        const { services, routableServices, ambiguousServices } = extractComposePublishedServices(env.composeYaml);
         if (!services || typeof services !== 'object' || Array.isArray(services)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message: 'docker-compose.yaml must define a top-level services map',
             path: ['composeYaml'],
           });
-        } else if (env.composeService && !(env.composeService in (services as Record<string, unknown>))) {
+        } else if (routableServices.length === 0) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: `composeService '${env.composeService}' was not found in docker-compose.yaml`,
-            path: ['composeService'],
+            message: 'docker-compose.yaml must contain at least one service with exactly one exposed port',
+            path: ['composeYaml'],
           });
-        } else if (!env.appPort && ports.length === 0) {
+        } else if (ambiguousServices.length > 0) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: 'appPort is required when it cannot be inferred from docker-compose.yaml',
-            path: ['appPort'],
-          });
-        } else if (!env.appPort && ports.length > 1) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: `Multiple ingress ports detected (${ports.join(', ')}). Set appPort explicitly.`,
-            path: ['appPort'],
+            message: `Some compose services expose multiple candidate ports: ${ambiguousServices.join('; ')}`,
+            path: ['composeYaml'],
           });
         }
       } catch (error) {

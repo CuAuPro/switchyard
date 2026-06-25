@@ -14,6 +14,15 @@ export const ServiceEnvironmentSchema = registry.register(
       composeYaml: z.string().nullable().optional(),
       composeService: z.string().nullable().optional(),
       composeProjectName: z.string().nullable().optional(),
+      composeRoutes: z
+        .array(
+          z.object({
+            serviceName: z.string(),
+            port: z.number().int(),
+            alias: z.string(),
+          }),
+        )
+        .optional(),
       status: z.enum(['unknown', 'healthy', 'degraded', 'unhealthy', 'draining']),
       weightPercent: z.number().int(),
       isActive: z.boolean(),
@@ -41,6 +50,7 @@ export const ServiceEnvironmentSchema = registry.register(
         envVars: { LOG_LEVEL: 'debug', FEATURE_FLAG_X: 'true' },
         containerState: 'running',
         containerName: 'switchyard-sample-blue',
+        composeRoutes: [{ serviceName: 'app1', port: 4000, alias: 'switchyard-sample-slot-b-app1' }],
       },
     }),
 );

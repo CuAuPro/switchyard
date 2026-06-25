@@ -29,9 +29,10 @@ const resolveProxyTarget = (environment: {
 const buildHostBlock = (
   host: string,
   environment: { label: string; targetUrl: string; metadata: Prisma.JsonValue | null },
+  proxyTargetOverride?: string,
 ) => {
   const siteLabel = host.startsWith('http://') || host.startsWith('https://') ? host : hasCustomTls ? `https://${host}` : `http://${host}`;
-  const proxyTarget = resolveProxyTarget(environment);
+  const proxyTarget = proxyTargetOverride ?? resolveProxyTarget(environment);
   return `${siteLabel} {
   encode gzip
 ${tlsDirective}  reverse_proxy ${proxyTarget} {
@@ -58,17 +59,18 @@ ${hasCustomTls ? '' : '  auto_https off\n'}
 `;
 };
 
-const resolvePublicServiceSlug = (
-  serviceName: string,
-  environments: Array<{ metadata: Prisma.JsonValue | null }>,
+const buildComposeHostBlocks = (
+  environment: { label: string; targetUrl: string; metadata: Prisma.JsonValue | null },
+  routerDomain: string,
+  prefix?: string,
 ) => {
-  for (const environment of environments) {
-    const meta = parseEnvironmentMetadata(environment.metadata);
-    if (meta.runtimeKind === 'docker-compose' && meta.composeService) {
-      return sanitizeHost(meta.composeService);
-    }
-  }
-  return sanitizeHost(serviceName);
+  const meta = parseEnvironmentMetadata(environment.metadata);
+  const routes = meta.composeRoutes ?? [];
+  return routes.map((route) => {
+    const serviceSlug = sanitizeHost(route.serviceName);
+    const host = prefix ? `${prefix}-${serviceSlug}.${routerDomain}` : `${serviceSlug}.${routerDomain}`;
+    return buildHostBlock(host, environment, `http://${route.alias}:${route.port}`);
+  });
 };
 
 export const buildCaddyfileContents = async () => {
@@ -91,31 +93,46 @@ export const buildCaddyfileContents = async () => {
     const activeTargets = service.environments.filter((env) => env.isActive);
     const liveTarget = activeTargets[0] ?? slotB ?? slotA;
     const standbyTarget = service.environments.find((env) => !env.isActive) ?? (liveTarget?.id === slotA?.id ? slotB : slotA);
-    const publicServiceSlug = resolvePublicServiceSlug(service.name, [
-      ...(liveTarget ? [liveTarget] : []),
-      ...(slotA ? [slotA] : []),
-      ...(slotB ? [slotB] : []),
-      ...(standbyTarget ? [standbyTarget] : []),
-    ]);
+    const publicServiceSlug = sanitizeHost(service.name);
 
     if (slotA) {
-      const slotAHost = buildHostname(publicServiceSlug, SLOT_A_LABEL);
-      blocks.push(buildHostBlock(slotAHost, slotA));
+      const slotAMeta = parseEnvironmentMetadata(slotA.metadata);
+      if (slotAMeta.runtimeKind === 'docker-compose' && slotAMeta.composeRoutes?.length) {
+        blocks.push(...buildComposeHostBlocks(slotA, routerDomain, SLOT_A_LABEL));
+      } else {
+        const slotAHost = buildHostname(publicServiceSlug, SLOT_A_LABEL);
+        blocks.push(buildHostBlock(slotAHost, slotA));
+      }
     }
 
     if (slotB) {
-      const slotBHost = buildHostname(publicServiceSlug, SLOT_B_LABEL);
-      blocks.push(buildHostBlock(slotBHost, slotB));
+      const slotBMeta = parseEnvironmentMetadata(slotB.metadata);
+      if (slotBMeta.runtimeKind === 'docker-compose' && slotBMeta.composeRoutes?.length) {
+        blocks.push(...buildComposeHostBlocks(slotB, routerDomain, SLOT_B_LABEL));
+      } else {
+        const slotBHost = buildHostname(publicServiceSlug, SLOT_B_LABEL);
+        blocks.push(buildHostBlock(slotBHost, slotB));
+      }
     }
 
     if (liveTarget) {
-      const liveHost = buildHostname(publicServiceSlug);
-      blocks.push(buildHostBlock(liveHost, liveTarget));
+      const liveMeta = parseEnvironmentMetadata(liveTarget.metadata);
+      if (liveMeta.runtimeKind === 'docker-compose' && liveMeta.composeRoutes?.length) {
+        blocks.push(...buildComposeHostBlocks(liveTarget, routerDomain));
+      } else {
+        const liveHost = buildHostname(publicServiceSlug);
+        blocks.push(buildHostBlock(liveHost, liveTarget));
+      }
     }
 
     if (standbyTarget) {
-      const stagingHost = buildHostname(publicServiceSlug, 'staging');
-      blocks.push(buildHostBlock(stagingHost, standbyTarget));
+      const standbyMeta = parseEnvironmentMetadata(standbyTarget.metadata);
+      if (standbyMeta.runtimeKind === 'docker-compose' && standbyMeta.composeRoutes?.length) {
+        blocks.push(...buildComposeHostBlocks(standbyTarget, routerDomain, 'staging'));
+      } else {
+        const stagingHost = buildHostname(publicServiceSlug, 'staging');
+        blocks.push(buildHostBlock(stagingHost, standbyTarget));
+      }
     }
   }
 

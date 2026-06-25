@@ -160,7 +160,6 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       runtimeKind,
       dockerImage,
       composeYaml,
-      composeService,
       composeProjectName,
       appPort,
       healthEndpoint,
@@ -185,9 +184,8 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
           runtimeKind,
           dockerImage: runtimeKind === 'docker' ? dockerImage : undefined,
           composeYaml: runtimeKind === 'docker-compose' ? composeYaml?.trim() || undefined : undefined,
-          composeService: runtimeKind === 'docker-compose' ? composeService?.trim() || undefined : undefined,
           composeProjectName: runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
-          appPort: runtimeKind === 'docker' ? (appPortNum ?? 4000) : appPortNum ?? undefined,
+          appPort: runtimeKind === 'docker' ? (appPortNum ?? 4000) : undefined,
           weightPercent: 0,
           envVars: parsedEnvVars,
         },
@@ -196,9 +194,8 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
           runtimeKind,
           dockerImage: runtimeKind === 'docker' ? dockerImage : undefined,
           composeYaml: runtimeKind === 'docker-compose' ? composeYaml?.trim() || undefined : undefined,
-          composeService: runtimeKind === 'docker-compose' ? composeService?.trim() || undefined : undefined,
           composeProjectName: runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
-          appPort: runtimeKind === 'docker' ? (appPortNum ?? 4000) : appPortNum ?? undefined,
+          appPort: runtimeKind === 'docker' ? (appPortNum ?? 4000) : undefined,
           weightPercent: 100,
           envVars: parsedEnvVars,
         },
@@ -415,7 +412,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     const form = this.envForms.get(environment.id);
     if (!form?.valid || !this.canEdit(environment)) return;
     this.setEnvSaving(environment.id, true);
-    const { runtimeKind, dockerImage, composeYaml, composeService, composeProjectName, appPort, envVarsText } =
+    const { runtimeKind, dockerImage, composeYaml, composeProjectName, appPort, envVarsText } =
       form.getRawValue();
     const parsedEnvVars = this.parseEnvVarsText(envVarsText);
     this.api
@@ -426,9 +423,8 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
             runtimeKind,
             dockerImage: runtimeKind === 'docker' ? dockerImage : undefined,
             composeYaml: runtimeKind === 'docker-compose' ? composeYaml?.trim() || undefined : undefined,
-            composeService: runtimeKind === 'docker-compose' ? composeService?.trim() || undefined : undefined,
             composeProjectName: runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
-            appPort: runtimeKind === 'docker' ? (this.normalizeOptionalPort(appPort) ?? 4000) : this.normalizeOptionalPort(appPort),
+            appPort: runtimeKind === 'docker' ? (this.normalizeOptionalPort(appPort) ?? 4000) : undefined,
             envVars: parsedEnvVars,
           },
         ],
@@ -611,6 +607,10 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
   }
 
   routeHost(service: Service, env: ServiceEnvironment) {
+    if (env.runtimeKind === 'docker-compose' && env.composeRoutes?.length) {
+      const primaryRoute = env.composeRoutes[0];
+      return this.composeRouteHost(primaryRoute.serviceName, env);
+    }
     const domain = this.routerDomain();
     const serviceName = this.publicServiceSlug(service);
     if (env.isActive) {
@@ -653,6 +653,30 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     const port = this.routerPort();
     const portSuffix = port ? `:${port}` : '';
     return `${this.routeHost(service, env)}${portSuffix}`;
+  }
+
+  composeRouteHost(serviceName: string, env: ServiceEnvironment) {
+    const domain = this.routerDomain();
+    const serviceSlug = this.slugify(serviceName);
+    if (env.isActive) {
+      return `${serviceSlug}.${domain}`;
+    }
+    if (env.label === 'slot-a' || env.label === 'slot-b') {
+      return `staging-${serviceSlug}.${domain}`;
+    }
+    return `${serviceSlug}.${domain}`;
+  }
+
+  composeRouteUrl(serviceName: string, env: ServiceEnvironment) {
+    const port = this.routerPort();
+    const portSuffix = port ? `:${port}` : '';
+    return `http://${this.composeRouteHost(serviceName, env)}${portSuffix}`;
+  }
+
+  composeRouteLabel(serviceName: string, env: ServiceEnvironment) {
+    const port = this.routerPort();
+    const portSuffix = port ? `:${port}` : '';
+    return `${this.composeRouteHost(serviceName, env)}${portSuffix}`;
   }
 
   private publicServiceSlug(service: Service) {
@@ -1027,26 +1051,20 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     const runtimeKind = form.get('runtimeKind')?.value as RuntimeKind | undefined;
     if (runtimeKind !== 'docker-compose') return;
     const composeYamlControl = form.get('composeYaml');
-    const composeServiceControl = form.get('composeService');
     const dockerImageControl = form.get('dockerImage');
-    if (!composeYamlControl || !composeServiceControl) return;
+    if (!composeYamlControl) return;
 
     const rawServiceName =
       explicitServiceName ??
       String(form.get('name')?.value ?? '');
     const serviceName = this.normalizeServiceName(rawServiceName);
     const composeYaml = String(composeYamlControl.value ?? '').trim();
-    const composeService = String(composeServiceControl.value ?? '').trim();
     const image = String(dockerImageControl?.value ?? '').trim() || DashboardPageComponent.SAMPLE_IMAGE;
     const previousNormalizedName = this.normalizeServiceName(previousServiceName ?? '');
     const previousPrimaryName = previousNormalizedName || DashboardPageComponent.SAMPLE_COMPOSE_SERVICE;
     const currentPrimaryName = serviceName || DashboardPageComponent.SAMPLE_COMPOSE_SERVICE;
     const currentSampleYaml = this.buildSampleComposeYaml(image, currentPrimaryName);
     const previousSampleYaml = this.buildSampleComposeYaml(image, previousPrimaryName);
-
-    if (!composeService || composeService === previousPrimaryName) {
-      composeServiceControl.patchValue(currentPrimaryName, { emitEvent: false });
-    }
 
     if (!composeYaml || composeYaml === previousSampleYaml || composeYaml === currentSampleYaml) {
       composeYamlControl.patchValue(this.buildSampleComposeYaml(image, currentPrimaryName), { emitEvent: false });

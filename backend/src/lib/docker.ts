@@ -26,10 +26,13 @@ export type DockerRunOptions = {
 export type DockerComposeOptions = {
   composeFile?: string;
   composeYaml?: string;
-  serviceName: string;
   projectName: string;
   containerName: string;
-  appPort: number;
+  routes: Array<{
+    serviceName: string;
+    port: number;
+    alias: string;
+  }>;
   env?: Record<string, string>;
   network?: string;
 };
@@ -97,10 +100,9 @@ const ensureComposeSourceFile = async ({
 const ensureComposeOverrideFile = async ({
   composeFile,
   composeYaml,
-  serviceName,
   projectName,
   containerName,
-  appPort,
+  routes,
   env,
   network,
 }: DockerComposeOptions) => {
@@ -108,21 +110,36 @@ const ensureComposeOverrideFile = async ({
   const overrideRoot = path.resolve(process.cwd(), '.switchyard', 'compose-overrides');
   await mkdir(overrideRoot, { recursive: true });
   const overridePath = path.join(overrideRoot, `${projectName}.override.yml`);
-  const overrideDocument = {
-    services: {
-      [serviceName]: {
-        container_name: containerName,
-        environment: env && Object.keys(env).length > 0 ? env : undefined,
+  const [primaryRoute] = routes;
+  const overrideServices = Object.fromEntries(
+    routes.map((route) => [
+      route.serviceName,
+      {
+        container_name: primaryRoute?.serviceName === route.serviceName ? containerName : undefined,
+        environment:
+          env && Object.keys(env).length > 0
+            ? {
+                ...env,
+                PORT: `${route.port}`,
+                APP_PORT: `${route.port}`,
+              }
+            : {
+                PORT: `${route.port}`,
+                APP_PORT: `${route.port}`,
+              },
         networks: network
           ? {
               default: {},
               switchyard_external: {
-                aliases: [containerName],
+                aliases: [route.alias],
               },
             }
           : undefined,
       },
-    },
+    ]),
+  );
+  const overrideDocument = {
+    services: overrideServices,
     networks: network
       ? {
           switchyard_external: {
@@ -134,7 +151,7 @@ const ensureComposeOverrideFile = async ({
   };
 
   await writeFile(overridePath, YAML.stringify(overrideDocument), 'utf8');
-  return { overridePath, resolvedComposeFile, appPort };
+  return { overridePath, resolvedComposeFile };
 };
 
 export const removeDockerContainer = async (name: string) => {
@@ -216,7 +233,6 @@ export const ensureDockerComposeProject = async (options: DockerComposeOptions) 
     options.projectName,
     'up',
     '-d',
-    options.serviceName,
   ]);
 };
 

@@ -140,7 +140,7 @@
             @if (createServiceForm.get('runtimeKind')?.value === 'docker-compose') {
               <p class="inline-hint">
                 Compose mode requires the Docker Compose v2 plugin on the host and a shared
-                <code>DOCKER_NETWORK</code> so Switchyard can forward subdomains to the ingress service.
+                <code>DOCKER_NETWORK</code> so Switchyard can forward subdomains to the compose services defined in the YAML.
               </p>
             }
             @if (createServiceForm.get('runtimeKind')?.value === 'docker') {
@@ -149,10 +149,6 @@
                 <input formControlName="dockerImage" placeholder="cuaupro/switchyard-sample:latest" />
               </label>
             } @else {
-              <label>
-                Ingress service name
-                <input formControlName="composeService" placeholder="caddy" />
-              </label>
               <label>
                 Compose project name (optional)
                 <input formControlName="composeProjectName" placeholder="my-app" />
@@ -168,17 +164,16 @@
                 ></textarea>
               </label>
             }
-            <label>
-              {{ createServiceForm.get('runtimeKind')?.value === 'docker-compose' ? 'APP_PORT override (optional)' : 'APP_PORT on the ingress service' }}
-              <span class="field-hint" *ngIf="createServiceForm.get('runtimeKind')?.value === 'docker-compose'">
-                Optional when exactly one port can be inferred from the compose service `ports` or `expose`. If multiple ports are present, set it explicitly.
-              </span>
-              <input
-                type="number"
-                formControlName="appPort"
-                [placeholder]="createServiceForm.get('runtimeKind')?.value === 'docker-compose' ? 'Auto-detect from compose YAML' : '4000'"
-              />
-            </label>
+            @if (createServiceForm.get('runtimeKind')?.value === 'docker') {
+              <label>
+                APP_PORT on the ingress service
+                <input
+                  type="number"
+                  formControlName="appPort"
+                  placeholder="4000"
+                />
+              </label>
+            }
             <details class="form-section" [open]="createAdvancedOpen()" (toggle)="createAdvancedOpen.set($any($event.target).open)">
               <summary>Advanced</summary>
               <label>
@@ -327,15 +322,26 @@
                       </div>
                       <div>
                         <dt>App port</dt>
-                        <dd>{{ env.appPort ?? '—' }}</dd>
+                        <dd>{{ env.runtimeKind === 'docker-compose' ? 'YAML-defined' : (env.appPort ?? '—') }}</dd>
                       </div>
                       <div>
                         <dt>Target URL</dt>
                         <dd>
-                          <a [href]="routeUrl(service, env)" target="_blank" rel="noopener noreferrer">
-                            {{ routeLabel(service, env) }}
-                          </a>
-                          <small>{{ env.targetUrl }}</small>
+                          @if (env.runtimeKind === 'docker-compose' && env.composeRoutes?.length) {
+                            @for (route of env.composeRoutes; track route.serviceName) {
+                              <div>
+                                <a [href]="composeRouteUrl(route.serviceName, env)" target="_blank" rel="noopener noreferrer">
+                                  {{ composeRouteLabel(route.serviceName, env) }}
+                                </a>
+                              </div>
+                            }
+                            <small>{{ env.targetUrl }}</small>
+                          } @else {
+                            <a [href]="routeUrl(service, env)" target="_blank" rel="noopener noreferrer">
+                              {{ routeLabel(service, env) }}
+                            </a>
+                            <small>{{ env.targetUrl }}</small>
+                          }
                         </dd>
                       </div>
                       <div>
@@ -344,8 +350,8 @@
                       </div>
                       @if (env.runtimeKind === 'docker-compose') {
                         <div>
-                          <dt>Ingress service</dt>
-                          <dd>{{ env.composeService || 'not set' }}</dd>
+                          <dt>Published services</dt>
+                          <dd>{{ env.composeRoutes?.length || 0 }}</dd>
                         </div>
                         <div>
                           <dt>Compose project</dt>
@@ -394,7 +400,7 @@
                       </label>
                       @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker-compose') {
                         <p class="inline-hint">
-                          Switchyard will start the compose project and route traffic to the selected ingress service on
+                          Switchyard will start the full compose project and route traffic to the compose services on
                           the shared Docker network.
                         </p>
                       }
@@ -404,10 +410,6 @@
                           <input formControlName="dockerImage" [readonly]="!isOperator()" />
                         </label>
                       } @else {
-                        <label>
-                          Ingress service name
-                          <input formControlName="composeService" [readonly]="!canEdit(env) || !isOperator()" />
-                        </label>
                         <label>
                           Compose project name (optional)
                           <input formControlName="composeProjectName" [readonly]="!canEdit(env) || !isOperator()" />
@@ -423,18 +425,17 @@
                           ></textarea>
                         </label>
                       }
-                      <label>
-                        {{ envForms.get(env.id)?.get('runtimeKind')?.value === 'docker-compose' ? 'APP_PORT override (optional)' : 'APP_PORT (ingress target)' }}
-                        <span class="field-hint" *ngIf="envForms.get(env.id)?.get('runtimeKind')?.value === 'docker-compose'">
-                          Optional when exactly one port can be inferred from the compose service `ports` or `expose`. If multiple ports are present, set it explicitly.
-                        </span>
-                        <input
-                          type="number"
-                          formControlName="appPort"
-                          [readonly]="!canEdit(env) || !isOperator()"
-                          [placeholder]="envForms.get(env.id)?.get('runtimeKind')?.value === 'docker-compose' ? 'Auto-detect from compose YAML' : '4000'"
-                        />
-                      </label>
+                      @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker') {
+                        <label>
+                          APP_PORT (ingress target)
+                          <input
+                            type="number"
+                            formControlName="appPort"
+                            [readonly]="!canEdit(env) || !isOperator()"
+                            placeholder="4000"
+                          />
+                        </label>
+                      }
                       <label>
                         Extra env vars (KEY=VALUE per line)
                         <textarea

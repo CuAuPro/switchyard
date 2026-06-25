@@ -16,6 +16,11 @@ export interface ServiceEnvironment {
   composeYaml?: string | null;
   composeService?: string | null;
   composeProjectName?: string | null;
+  composeRoutes?: Array<{
+    serviceName: string;
+    port: number;
+    alias: string;
+  }>;
   hostPort: number | null;
   appPort: number | null;
   envVars?: Record<string, string>;

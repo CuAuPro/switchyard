@@ -14,6 +14,11 @@ export type EnvironmentMetadata = {
   composeFile?: string;
   composeService?: string;
   composeProjectName?: string;
+  composeRoutes?: Array<{
+    serviceName: string;
+    port: number;
+    alias: string;
+  }>;
 };
 
 export const parseEnvironmentMetadata = (
@@ -36,6 +41,17 @@ export const parseEnvironmentMetadata = (
   const composeService = typeof value?.composeService === 'string' ? value.composeService : undefined;
   const composeProjectName =
     typeof value?.composeProjectName === 'string' ? value.composeProjectName : undefined;
+  const composeRoutes = Array.isArray(value?.composeRoutes)
+    ? value.composeRoutes.flatMap((entry) => {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return [];
+        const route = entry as Record<string, unknown>;
+        return typeof route.serviceName === 'string' &&
+          typeof route.alias === 'string' &&
+          typeof route.port === 'number'
+          ? [{ serviceName: route.serviceName, alias: route.alias, port: route.port }]
+          : [];
+      })
+    : undefined;
   let envVars: Record<string, string> | undefined;
   if (value?.envVars && typeof value.envVars === 'object' && !Array.isArray(value.envVars)) {
     const parsed: Record<string, string> = {};
@@ -59,5 +75,6 @@ export const parseEnvironmentMetadata = (
     composeFile,
     composeService,
     composeProjectName,
+    composeRoutes,
   };
 };

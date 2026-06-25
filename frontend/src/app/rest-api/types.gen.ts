@@ -13,6 +13,11 @@ export type ServiceEnvironment = {
     composeYaml?: string | null;
     composeService?: string | null;
     composeProjectName?: string | null;
+    composeRoutes?: Array<{
+        serviceName: string;
+        port: number;
+        alias: string;
+    }>;
     status: 'unknown' | 'healthy' | 'degraded' | 'unhealthy' | 'draining';
     weightPercent: number;
     isActive: boolean;

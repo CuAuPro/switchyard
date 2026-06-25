@@ -178,6 +178,14 @@ const buildContainerName = (serviceName: string, label: string) =>
   `switchyard-${sanitizeName(serviceName)}-${sanitizeName(label)}`;
 const buildComposeProjectName = (serviceName: string, label: string) =>
   `switchyard-${sanitizeName(serviceName)}-${sanitizeName(label)}`;
+const buildComposeRouteAlias = (projectName: string, serviceName: string) =>
+  sanitizeName(`${projectName}-${serviceName}`);
+
+type ComposePublishedRoute = {
+  serviceName: string;
+  port: number;
+  alias: string;
+};
 
 const parseMetadata = parseEnvironmentMetadata;
 const normalizeRuntimeKind = (value?: string | null): RuntimeKind =>
@@ -254,20 +262,16 @@ const cloneMetadata = (metadata: Prisma.JsonValue | null | undefined): Prisma.Js
 
 const parseComposeYamlConfig = ({
   composeYaml,
-  composeService,
   composeProjectName,
 }: {
   composeYaml?: string;
-  composeService?: string;
   composeProjectName: string;
 }) => {
   const normalizedComposeYaml = normalizeComposeYaml(composeYaml);
-  const normalizedComposeService = normalizeTextField(composeService);
-  if (!normalizedComposeYaml || !normalizedComposeService) {
+  if (!normalizedComposeYaml) {
     return {
       composeYaml: normalizedComposeYaml,
       composeFile: normalizedComposeYaml ? `.switchyard/compose-projects/${composeProjectName}.compose.yml` : undefined,
-      composeService: normalizedComposeService,
       composeProjectName,
     };
   }
@@ -289,35 +293,17 @@ const parseComposeYamlConfig = ({
   if (!services || typeof services !== 'object' || Array.isArray(services)) {
     throw new HttpError(400, 'docker-compose.yaml must define a top-level services map');
   }
-  if (!(normalizedComposeService in (services as Record<string, unknown>))) {
-    throw new HttpError(400, `Ingress service '${normalizedComposeService}' was not found in docker-compose.yaml`);
-  }
 
   return {
     composeYaml: normalizedComposeYaml,
     composeFile: `.switchyard/compose-projects/${composeProjectName}.compose.yml`,
-    composeService: normalizedComposeService,
     composeProjectName,
   };
 };
 
-const extractComposeServicePorts = (composeYaml: string, composeService: string) => {
-  const parsed = YAML.parse(composeYaml);
-  const services =
-    parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>).services
-      : undefined;
-  if (!services || typeof services !== 'object' || Array.isArray(services)) {
-    return [] as number[];
-  }
-  const serviceConfig = (services as Record<string, unknown>)[composeService];
-  if (!serviceConfig || typeof serviceConfig !== 'object' || Array.isArray(serviceConfig)) {
-    return [] as number[];
-  }
-
+const extractComposeServicePorts = (serviceConfig: Record<string, unknown>) => {
   const detectedPorts = new Set<number>();
-  const record = serviceConfig as Record<string, unknown>;
-  const ports = Array.isArray(record.ports) ? record.ports : [];
+  const ports = Array.isArray(serviceConfig.ports) ? serviceConfig.ports : [];
   for (const entry of ports) {
     if (typeof entry === 'number' && Number.isInteger(entry) && entry > 0) {
       detectedPorts.add(entry);
@@ -339,7 +325,7 @@ const extractComposeServicePorts = (composeYaml: string, composeService: string)
     }
   }
 
-  const expose = Array.isArray(record.expose) ? record.expose : [];
+  const expose = Array.isArray(serviceConfig.expose) ? serviceConfig.expose : [];
   for (const entry of expose) {
     if (typeof entry === 'number' && Number.isInteger(entry) && entry > 0) {
       detectedPorts.add(entry);
@@ -350,6 +336,37 @@ const extractComposeServicePorts = (composeYaml: string, composeService: string)
   }
 
   return [...detectedPorts].sort((a, b) => a - b);
+};
+
+const extractComposePublishedRoutes = (composeYaml: string, composeProjectName: string) => {
+  const parsed = YAML.parse(composeYaml);
+  const services =
+    parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>).services
+      : undefined;
+  if (!services || typeof services !== 'object' || Array.isArray(services)) {
+    return { routes: [] as ComposePublishedRoute[], ambiguousServices: [] as string[] };
+  }
+
+  const routes: ComposePublishedRoute[] = [];
+  const ambiguousServices: string[] = [];
+  for (const [serviceName, rawConfig] of Object.entries(services as Record<string, unknown>)) {
+    if (!rawConfig || typeof rawConfig !== 'object' || Array.isArray(rawConfig)) {
+      continue;
+    }
+    const candidatePorts = extractComposeServicePorts(rawConfig as Record<string, unknown>);
+    if (candidatePorts.length === 1) {
+      routes.push({
+        serviceName,
+        port: candidatePorts[0],
+        alias: buildComposeRouteAlias(composeProjectName, serviceName),
+      });
+    } else if (candidatePorts.length > 1) {
+      ambiguousServices.push(`${serviceName} (${candidatePorts.join(', ')})`);
+    }
+  }
+
+  return { routes, ambiguousServices };
 };
 
 const mergeMetadata = (
@@ -387,6 +404,10 @@ const routerHost = envConfig.routerTargetHost.replace(/\/$/, '');
 
 const buildTargetUrl = (hostPort: number, metadata: Prisma.JsonValue | null) => {
   const meta = parseMetadata(metadata);
+  const composeRoute = meta.composeRoutes?.[0];
+  if (envConfig.dockerNetwork && composeRoute) {
+    return `http://${composeRoute.alias}:${composeRoute.port}`;
+  }
   if (envConfig.dockerNetwork && meta.containerName && meta.appPort) {
     return `http://${meta.containerName}:${meta.appPort}`;
   }
@@ -422,22 +443,21 @@ const buildEnvRecord = async ({
     runtimeKind === 'docker-compose'
       ? parseComposeYamlConfig({
           composeYaml: input.composeYaml ?? existingMeta.composeYaml,
-          composeService: input.composeService ?? existingMeta.composeService,
           composeProjectName:
             normalizeTextField(input.composeProjectName) ??
             existingMeta.composeProjectName ??
             buildComposeProjectName(serviceName, label),
         })
       : undefined;
-  const detectedComposePorts =
-    runtimeKind === 'docker-compose' && composeConfig?.composeYaml && composeConfig.composeService
-      ? extractComposeServicePorts(composeConfig.composeYaml, composeConfig.composeService)
-      : [];
-  const inferredComposeAppPort =
-    detectedComposePorts.length === 1 ? detectedComposePorts[0] : undefined;
+  const composeRouteInfo =
+    runtimeKind === 'docker-compose' && composeConfig?.composeYaml
+      ? extractComposePublishedRoutes(composeConfig.composeYaml, composeConfig.composeProjectName)
+      : { routes: [] as ComposePublishedRoute[], ambiguousServices: [] as string[] };
+  const composeRoutes = composeRouteInfo.routes;
+  const primaryComposeRoute = composeRoutes[0];
   const appPort =
     runtimeKind === 'docker-compose'
-      ? input.appPort ?? inferredComposeAppPort ?? existingAppPort
+      ? primaryComposeRoute?.port ?? existingAppPort
       : input.appPort ?? existingAppPort ?? 4000;
   if (runtimeKind === 'docker-compose' && !envConfig.dockerNetwork) {
     throw new HttpError(400, 'docker-compose mode requires DOCKER_NETWORK so Switchyard can route to the ingress container');
@@ -446,29 +466,29 @@ const buildEnvRecord = async ({
   if (runtimeKind === 'docker' && !dockerImage) {
     throw new HttpError(400, `Environment ${label} requires a docker image`);
   }
-  if (runtimeKind === 'docker-compose' && (!composeConfig?.composeYaml || !composeConfig.composeService)) {
-    throw new HttpError(400, `Environment ${label} requires docker-compose.yaml content and an ingress service`);
+  if (runtimeKind === 'docker-compose' && !composeConfig?.composeYaml) {
+    throw new HttpError(400, `Environment ${label} requires docker-compose.yaml content`);
   }
-  if (runtimeKind === 'docker-compose' && !input.appPort && detectedComposePorts.length > 1 && !existingAppPort) {
+  if (runtimeKind === 'docker-compose' && composeRouteInfo.ambiguousServices.length > 0) {
     throw new HttpError(
       400,
-      `Environment ${label} exposes multiple ingress ports (${detectedComposePorts.join(', ')}). Set APP_PORT explicitly`,
+      `Environment ${label} has compose services with multiple candidate ports: ${composeRouteInfo.ambiguousServices.join('; ')}`,
     );
   }
-  if (runtimeKind === 'docker-compose' && !appPort) {
-    throw new HttpError(400, `Environment ${label} requires APP_PORT or an inferable ingress port in docker-compose.yaml`);
+  if (runtimeKind === 'docker-compose' && composeRoutes.length === 0) {
+    throw new HttpError(400, `Environment ${label} needs at least one compose service with exactly one exposed port`);
   }
 
   const metadata = mergeMetadata(existing?.metadata, {
     hostPort,
     appPort,
     envVars,
-    containerName,
+    containerName: runtimeKind === 'docker-compose' ? primaryComposeRoute?.alias ?? containerName : containerName,
     runtimeKind,
     composeYaml: composeConfig?.composeYaml,
     composeFile: composeConfig?.composeFile,
-    composeService: composeConfig?.composeService,
     composeProjectName: composeConfig?.composeProjectName,
+    composeRoutes: composeRoutes as unknown as Prisma.JsonValue,
   });
 
   if (metadata.containerState !== 'running' && metadata.containerState !== 'stopped') {
@@ -516,6 +536,7 @@ const serializeService = (service: ServiceWithRelations) => {
         composeYaml: meta.composeYaml ?? null,
         composeService: meta.composeService ?? null,
         composeProjectName: meta.composeProjectName ?? null,
+        composeRoutes: meta.composeRoutes ?? [],
         weightPercent: env.weightPercent,
         isActive: env.isActive,
         status: env.status,
@@ -589,27 +610,24 @@ const provisionDocker = async (
   for (const env of environments) {
     const parsed = parseMetadata(env.metadata);
     const { hostPort, appPort, envVars: customEnvVars } = parsed;
-    if (!hostPort || !appPort) continue;
+    if (!hostPort) continue;
     const containerName = parsed.containerName ?? buildContainerName(serviceName, env.label);
     const runtimeKind = parsed.runtimeKind ?? 'docker';
     const envVars = {
       ...(customEnvVars ?? {}),
-      PORT: `${appPort}`,
-      APP_PORT: `${appPort}`,
       APP_COLOR: env.label,
       APP_VERSION: `bootstrap-${new Date().toISOString()}`,
     };
     if (runtimeKind === 'docker-compose') {
-      if (!parsed.composeYaml || !parsed.composeService || !parsed.composeProjectName) {
+      if (!parsed.composeYaml || !parsed.composeProjectName || !parsed.composeRoutes?.length) {
         throw new HttpError(400, `Environment ${env.label} is missing compose settings`);
       }
       await ensureDockerComposeProject({
         composeFile: parsed.composeFile,
         composeYaml: parsed.composeYaml,
-        serviceName: parsed.composeService,
         projectName: parsed.composeProjectName,
         containerName,
-        appPort,
+        routes: parsed.composeRoutes,
         env: envVars,
         network: envConfig.dockerNetwork || undefined,
       }).catch((error) => {
@@ -617,6 +635,7 @@ const provisionDocker = async (
         throw new HttpError(500, error instanceof Error ? error.message : `Failed to start compose stack for ${env.label}`);
       });
     } else {
+      if (!appPort) continue;
       if (!env.dockerImage) continue;
       const runtimeImage = resolveRuntimeDockerImage(env.dockerImage, serviceConfig.registryHost);
       await ensureDockerContainer({
@@ -624,7 +643,11 @@ const provisionDocker = async (
         image: runtimeImage,
         hostPort,
         containerPort: appPort,
-        env: envVars,
+        env: {
+          ...envVars,
+          PORT: `${appPort}`,
+          APP_PORT: `${appPort}`,
+        },
         network: envConfig.dockerNetwork || undefined,
         registryAuth,
       }).catch((error) => {
@@ -829,7 +852,7 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
       const envChangeDetails: string[] = [];
       const envMetadata: Record<string, unknown> = {};
 
-      if (typeof envInput.appPort === 'number' && envInput.appPort !== parsed.appPort) {
+      if (nextRuntimeKind === 'docker' && typeof envInput.appPort === 'number' && envInput.appPort !== parsed.appPort) {
         if (parsed.containerState === 'running') {
           throw new HttpError(400, `Stop ${envInput.label} before changing APP_PORT`);
         }
@@ -859,6 +882,7 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
           metadataPatch.composeFile = undefined;
           metadataPatch.composeService = undefined;
           metadataPatch.composeProjectName = undefined;
+          metadataPatch.composeRoutes = undefined;
         }
         envChangeDetails.push(`runtime ${parsed.runtimeKind ?? 'docker'} -> ${nextRuntimeKind}`);
         envMetadata.runtimeKind = nextRuntimeKind;
@@ -881,37 +905,31 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
         }
         const nextComposeConfig = parseComposeYamlConfig({
           composeYaml: envInput.composeYaml,
-          composeService: envInput.composeService ?? parsed.composeService,
           composeProjectName:
             normalizeTextField(envInput.composeProjectName) ??
             parsed.composeProjectName ??
             buildComposeProjectName(service.name, target.label),
         });
+        const nextComposeRoutes = nextComposeConfig.composeYaml
+          ? extractComposePublishedRoutes(nextComposeConfig.composeYaml, nextComposeConfig.composeProjectName)
+          : { routes: [] as ComposePublishedRoute[], ambiguousServices: [] as string[] };
+        if (nextComposeRoutes.ambiguousServices.length > 0) {
+          throw new HttpError(
+            400,
+            `Environment ${envInput.label} has compose services with multiple candidate ports: ${nextComposeRoutes.ambiguousServices.join('; ')}`,
+          );
+        }
+        if (nextComposeRoutes.routes.length === 0) {
+          throw new HttpError(400, `Environment ${envInput.label} needs at least one compose service with exactly one exposed port`);
+        }
         metadataPatch.composeYaml = nextComposeConfig.composeYaml;
         metadataPatch.composeFile = nextComposeConfig.composeFile;
-        metadataPatch.composeService = nextComposeConfig.composeService;
         metadataPatch.composeProjectName = nextComposeConfig.composeProjectName;
+        metadataPatch.composeRoutes = nextComposeRoutes.routes as unknown as Prisma.JsonValue;
+        metadataPatch.appPort = nextComposeRoutes.routes[0]?.port;
+        metadataPatch.containerName = nextComposeRoutes.routes[0]?.alias;
         envChangeDetails.push('docker-compose.yaml updated');
         envMetadata.composeYaml = nextComposeConfig.composeYaml;
-      }
-      if (typeof envInput.composeService === 'string' && envInput.composeService.trim() !== parsed.composeService) {
-        if (parsed.containerState === 'running') {
-          throw new HttpError(400, `Stop ${envInput.label} before changing composeService`);
-        }
-        const nextComposeConfig = parseComposeYamlConfig({
-          composeYaml: envInput.composeYaml ?? parsed.composeYaml,
-          composeService: envInput.composeService,
-          composeProjectName:
-            normalizeTextField(envInput.composeProjectName) ??
-            parsed.composeProjectName ??
-            buildComposeProjectName(service.name, target.label),
-        });
-        metadataPatch.composeYaml = nextComposeConfig.composeYaml;
-        metadataPatch.composeFile = nextComposeConfig.composeFile;
-        metadataPatch.composeService = nextComposeConfig.composeService;
-        metadataPatch.composeProjectName = nextComposeConfig.composeProjectName;
-        envChangeDetails.push('composeService updated');
-        envMetadata.composeService = nextComposeConfig.composeService;
       }
       if (
         typeof envInput.composeProjectName === 'string' &&
@@ -922,13 +940,26 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
         }
         const nextComposeConfig = parseComposeYamlConfig({
           composeYaml: envInput.composeYaml ?? parsed.composeYaml,
-          composeService: envInput.composeService ?? parsed.composeService,
           composeProjectName: envInput.composeProjectName.trim(),
         });
+        const nextComposeRoutes = nextComposeConfig.composeYaml
+          ? extractComposePublishedRoutes(nextComposeConfig.composeYaml, nextComposeConfig.composeProjectName)
+          : { routes: [] as ComposePublishedRoute[], ambiguousServices: [] as string[] };
+        if (nextComposeRoutes.ambiguousServices.length > 0) {
+          throw new HttpError(
+            400,
+            `Environment ${envInput.label} has compose services with multiple candidate ports: ${nextComposeRoutes.ambiguousServices.join('; ')}`,
+          );
+        }
+        if (nextComposeRoutes.routes.length === 0) {
+          throw new HttpError(400, `Environment ${envInput.label} needs at least one compose service with exactly one exposed port`);
+        }
         metadataPatch.composeYaml = nextComposeConfig.composeYaml;
         metadataPatch.composeFile = nextComposeConfig.composeFile;
-        metadataPatch.composeService = nextComposeConfig.composeService;
         metadataPatch.composeProjectName = nextComposeConfig.composeProjectName;
+        metadataPatch.composeRoutes = nextComposeRoutes.routes as unknown as Prisma.JsonValue;
+        metadataPatch.appPort = nextComposeRoutes.routes[0]?.port;
+        metadataPatch.containerName = nextComposeRoutes.routes[0]?.alias;
         envChangeDetails.push('composeProjectName updated');
         envMetadata.composeProjectName = nextComposeConfig.composeProjectName;
       }
@@ -1041,7 +1072,7 @@ export const startEnvironment = async (input: EnvironmentToggleInput, actor: Act
   if (runtimeKind === 'docker' && !environment.dockerImage) {
     throw new HttpError(400, `Environment ${environment.label} is missing a docker image`);
   }
-  if (!parsed.appPort) {
+  if (runtimeKind === 'docker' && !parsed.appPort) {
     throw new HttpError(400, `Set APP_PORT for ${environment.label} before starting`);
   }
 
@@ -1052,29 +1083,27 @@ export const startEnvironment = async (input: EnvironmentToggleInput, actor: Act
 
   const envVars = {
     ...(parsed.envVars ?? {}),
-    PORT: `${parsed.appPort}`,
-    APP_PORT: `${parsed.appPort}`,
     APP_COLOR: environment.label,
     APP_VERSION: `manual-${new Date().toISOString()}`,
   };
 
   if (runtimeKind === 'docker-compose') {
-    if (!parsed.composeYaml || !parsed.composeService || !parsed.composeProjectName) {
+    if (!parsed.composeYaml || !parsed.composeProjectName || !parsed.composeRoutes?.length) {
       throw new HttpError(400, `Environment ${environment.label} is missing compose settings`);
     }
     await ensureDockerComposeProject({
       composeFile: parsed.composeFile,
       composeYaml: parsed.composeYaml,
-      serviceName: parsed.composeService,
       projectName: parsed.composeProjectName,
       containerName,
-      appPort: parsed.appPort,
+      routes: parsed.composeRoutes,
       env: envVars,
       network: envConfig.dockerNetwork || undefined,
     }).catch((error) => {
       throw new HttpError(500, error instanceof Error ? error.message : `Failed to start compose stack for ${environment.label}`);
     });
   } else {
+    const dockerAppPort = parsed.appPort!;
     await ensureDockerContainer({
       name: containerName,
       image: resolveRuntimeDockerImage(
@@ -1082,8 +1111,12 @@ export const startEnvironment = async (input: EnvironmentToggleInput, actor: Act
         readOptionalStringField(service as unknown as Record<string, unknown>, 'registryHost'),
       ),
       hostPort,
-      containerPort: parsed.appPort,
-      env: envVars,
+      containerPort: dockerAppPort,
+      env: {
+        ...envVars,
+        PORT: `${dockerAppPort}`,
+        APP_PORT: `${dockerAppPort}`,
+      },
       network: envConfig.dockerNetwork || undefined,
       registryAuth: buildRegistryAuth({
         registryHost: readOptionalStringField(serviceRecord, 'registryHost'),
