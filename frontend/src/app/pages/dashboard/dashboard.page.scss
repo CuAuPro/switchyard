@@ -435,7 +435,26 @@
 }
 
 .route-block {
+  display: grid;
   grid-column: 1 / -1;
+  grid-template-columns: minmax(8rem, auto) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: baseline;
+
+  dt {
+    margin-bottom: 0;
+  }
+
+  dd {
+    min-width: 0;
+  }
+
+  a {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .image-project-block dd {
