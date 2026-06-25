@@ -353,6 +353,7 @@
   dd {
     margin: 0;
     color: #0f172a;
+    min-width: 0;
   }
 
   small {
@@ -365,6 +366,12 @@
 
 .route-block {
   grid-column: 1 / -1;
+}
+
+.image-project-block dd {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .env-actions {

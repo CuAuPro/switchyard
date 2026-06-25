@@ -284,12 +284,10 @@
                               </a>
                             </div>
                           }
-                          <small>{{ env.targetUrl }}</small>
                         } @else {
                           <a [href]="routeUrl(service, env)" target="_blank" rel="noopener noreferrer">
                             {{ routeLabel(service, env) }}
                           </a>
-                          <small>{{ env.targetUrl }}</small>
                         }
                       </dd>
                     </div>
@@ -297,7 +295,7 @@
                       <dt>Runtime</dt>
                       <dd>{{ runtimeKindLabel(env.runtimeKind) }}</dd>
                     </div>
-                    <div>
+                    <div class="image-project-block">
                       <dt>Image / Project</dt>
                       <dd>{{ env.runtimeKind === 'docker-compose' ? (env.composeProjectName || 'auto-generated') : (env.dockerImage || 'not set') }}</dd>
                     </div>
