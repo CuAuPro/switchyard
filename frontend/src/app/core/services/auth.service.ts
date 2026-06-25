@@ -142,6 +142,9 @@ export class AuthService {
 
   private async handleUnauthorized() {
     this.logout();
-    await this.router.navigate([this.loginPath]);
+    await this.router.navigate([this.loginPath], {
+      queryParams: { reason: 'expired' },
+      replaceUrl: true,
+    });
   }
 }

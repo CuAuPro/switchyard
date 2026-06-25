@@ -1,8 +1,9 @@
+import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+
 import { AuthService } from '../../core/services/auth.service';
-import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-login-page',
@@ -14,10 +15,15 @@ import { CommonModule } from '@angular/common';
 export class LoginPageComponent {
   private fb = inject(FormBuilder);
   private auth = inject(AuthService);
+  private route = inject(ActivatedRoute);
   private router = inject(Router);
 
   loading = false;
   error: string | null = null;
+  info =
+    this.route.snapshot.queryParamMap.get('reason') === 'expired'
+      ? 'Your session expired. Sign in again to continue.'
+      : null;
 
   loginForm = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],

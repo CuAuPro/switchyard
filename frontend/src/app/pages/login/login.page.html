@@ -16,6 +16,8 @@
       <p>Authenticate to continue orchestration.</p>
     </header>
 
+    <div class="info" *ngIf="info">{{ info }}</div>
+
     <label>
       <span>Email</span>
       <input formControlName="email" type="email" placeholder="admin@switchyard.dev" />
@@ -23,12 +25,12 @@
 
     <label>
       <span>Password</span>
-      <input formControlName="password" type="password" placeholder="••••••••" />
+      <input formControlName="password" type="password" placeholder="........" />
     </label>
 
     <button type="submit" [disabled]="loginForm.invalid || loading">
       <span *ngIf="!loading">Sign in</span>
-      <span *ngIf="loading">Signing in…</span>
+      <span *ngIf="loading">Signing in...</span>
     </button>
     <div class="error" *ngIf="error">{{ error }}</div>
   </form>
