@@ -11,6 +11,11 @@ if (existsSync(cwdEnvPath)) {
   dotenv.config({ path: rootEnvPath });
 }
 
+const requiredJwtSecret = process.env.JWT_SECRET?.trim();
+if (!requiredJwtSecret) {
+  throw new Error('JWT_SECRET must be set in the environment before starting Switchyard.');
+}
+
 const parseBoolean = (value: string | undefined, fallback: boolean) => {
   if (typeof value === 'string') {
     return value.toLowerCase() === 'true';
@@ -27,7 +32,7 @@ const healthUseContainerTargets = parseBoolean(
 export const env = {
   port: 4201,
   databaseUrl: process.env.DATABASE_URL ?? 'file:./switchyard.db',
-  jwtSecret: process.env.JWT_SECRET ?? 'dev-secret-change-me',
+  jwtSecret: requiredJwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '1h',
   healthCheckIntervalMs: Number(process.env.HEALTH_CHECK_INTERVAL_MS ?? 30000),
   caddyAdminUrl: process.env.CADDY_ADMIN_URL ?? '',

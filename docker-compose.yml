@@ -9,7 +9,7 @@ services:
     environment:
       PORT: 4201
       DATABASE_URL: ${DATABASE_URL:-file:./switchyard.db}
-      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       ROUTER_DOMAIN: ${ROUTER_DOMAIN:-localhost}
       ROUTER_CONSOLE_SUBDOMAIN: ${ROUTER_CONSOLE_SUBDOMAIN:-console}
       CONSOLE_TARGET_ORIGIN: ${CONSOLE_TARGET_ORIGIN:-http://switchyard:4201}

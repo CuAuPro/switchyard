@@ -22,6 +22,10 @@ coverage/
 # Prisma local databases
 backend/dev.db
 backend/switchyard.db
+
+# Switchyard generated compose files
+.switchyard/
+
 # Tooling caches
 .turbo/
 .nx/

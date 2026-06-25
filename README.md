@@ -41,7 +41,7 @@ cp caddy/Caddyfile.template caddy/Caddyfile
 2. Prepare env file.
 ```bash
 cp .env.example .env
-# edit .env values for your environment (JWT_SECRET, ROUTER_DOMAIN, image tag, etc.)
+# edit .env values for your environment (set JWT_SECRET, ROUTER_DOMAIN, image tag, etc.)
 # edit caddy/Caddyfile if you want custom TLS cert paths
 # Optional for generated routes: set CADDY_TLS_CERT_FILE and CADDY_TLS_KEY_FILE in .env
 ```
