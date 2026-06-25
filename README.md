@@ -75,15 +75,6 @@ For full local development (build/test/edit backend + frontend), use:
 
 This script installs dependencies, creates `backend/.env` with host-local overrides when missing, runs the backend bootstrap step, ensures Docker network setup, starts the shared Caddy service from `docker-compose.yml`, and syncs the generated router config through bootstrap.
 
-If you need to recreate only the host-local backend env file later, run:
-
-```bash
-cd backend
-pnpm run env:local
-# use --force to overwrite an existing backend/.env
-pnpm run env:local -- --force
-```
-
 For local Docker-based testing where Caddy and the managed app both run in containers, these values are a good starting point in root `.env`:
 
 ```env
