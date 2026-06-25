@@ -73,6 +73,12 @@ For full local development (build/test/edit backend + frontend), use:
 ./scripts/init-local.sh
 ```
 
+On Windows PowerShell, use:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\init-local.ps1
+```
+
 This script installs dependencies, uses the single root `.env`, temporarily overrides the backend runtime to target local host services, starts the shared Caddy service from `docker-compose.yml`, and syncs the generated router config through bootstrap.
 
 For host-local backend development with the single root `.env`, these are the important values:
