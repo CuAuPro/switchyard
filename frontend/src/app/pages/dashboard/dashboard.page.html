@@ -151,11 +151,33 @@
               <input type="password" formControlName="registryPassword" placeholder="Only needed for private images" />
             </label>
             <label>
-              Docker image
-              <input formControlName="dockerImage" placeholder="cuaupro/switchyard-sample:latest" />
+              Runtime
+              <select formControlName="runtimeKind">
+                <option value="docker">Docker container</option>
+                <option value="docker-compose">Docker Compose project</option>
+              </select>
             </label>
+            @if (createServiceForm.get('runtimeKind')?.value === 'docker') {
+              <label>
+                Docker image
+                <input formControlName="dockerImage" placeholder="cuaupro/switchyard-sample:latest" />
+              </label>
+            } @else {
+              <label>
+                Compose file path
+                <input formControlName="composeFile" placeholder="C:\apps\my-app\compose.yml" />
+              </label>
+              <label>
+                Ingress service name
+                <input formControlName="composeService" placeholder="caddy or web" />
+              </label>
+              <label>
+                Compose project name (optional)
+                <input formControlName="composeProjectName" placeholder="Defaults per slot" />
+              </label>
+            }
             <label>
-              APP_PORT inside the container
+              APP_PORT on the ingress service
               <input type="number" formControlName="appPort" />
             </label>
             <label>
@@ -294,8 +316,18 @@
                       </div>
                       <div>
                         <dt>Docker image</dt>
-                        <dd>{{ env.dockerImage || 'not set' }}</dd>
+                        <dd>{{ env.runtimeKind === 'docker-compose' ? runtimeKindLabel(env.runtimeKind) : (env.dockerImage || 'not set') }}</dd>
                       </div>
+                      @if (env.runtimeKind === 'docker-compose') {
+                        <div>
+                          <dt>Compose file</dt>
+                          <dd>{{ env.composeFile || 'not set' }}</dd>
+                        </div>
+                        <div>
+                          <dt>Ingress service</dt>
+                          <dd>{{ env.composeService || 'not set' }}</dd>
+                        </div>
+                      }
                     </dl>
 
                     <div class="env-actions" *ngIf="isOperator()">
@@ -326,11 +358,33 @@
                       (ngSubmit)="updateEnvironment(service, env)"
                     >
                       <label>
-                        Docker image
-                        <input formControlName="dockerImage" [readonly]="!isOperator()" />
+                        Runtime
+                        <select formControlName="runtimeKind" [disabled]="!canEdit(env) || !isOperator()">
+                          <option value="docker">Docker container</option>
+                          <option value="docker-compose">Docker Compose project</option>
+                        </select>
                       </label>
+                      @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker') {
+                        <label>
+                          Docker image
+                          <input formControlName="dockerImage" [readonly]="!isOperator()" />
+                        </label>
+                      } @else {
+                        <label>
+                          Compose file path
+                          <input formControlName="composeFile" [readonly]="!canEdit(env) || !isOperator()" />
+                        </label>
+                        <label>
+                          Ingress service name
+                          <input formControlName="composeService" [readonly]="!canEdit(env) || !isOperator()" />
+                        </label>
+                        <label>
+                          Compose project name
+                          <input formControlName="composeProjectName" [readonly]="!canEdit(env) || !isOperator()" />
+                        </label>
+                      }
                       <label>
-                        APP_PORT (inside container)
+                        APP_PORT (ingress target)
                         <input type="number" formControlName="appPort" [readonly]="!canEdit(env) || !isOperator()" />
                       </label>
                       <label>

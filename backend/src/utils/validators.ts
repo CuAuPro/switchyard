@@ -17,6 +17,57 @@ const healthEndpointField = z
 
 const envVarsField = z.record(z.string(), z.string());
 const registryField = z.string().trim().min(1);
+const runtimeKindField = z.enum(['docker', 'docker-compose']);
+const composeFileField = z.string().trim().min(1);
+const composeServiceField = z.string().trim().min(1);
+const composeProjectNameField = z.string().trim().min(1);
+const environmentConfigSchema = z
+  .object({
+    label: z.string().min(2),
+    runtimeKind: runtimeKindField.optional(),
+    dockerImage: z.string().min(3).optional(),
+    composeFile: composeFileField.optional(),
+    composeService: composeServiceField.optional(),
+    composeProjectName: composeProjectNameField.optional(),
+    appPort: z.number().int().min(1).max(65535).optional(),
+    weightPercent: z.number().min(0).max(100).optional(),
+    envVars: envVarsField.optional(),
+  })
+  .superRefine((env, ctx) => {
+    const runtimeKind = env.runtimeKind ?? 'docker';
+    if (runtimeKind === 'docker') {
+      if (!env.dockerImage || env.dockerImage.trim().length < 3) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'dockerImage is required when runtimeKind is docker',
+          path: ['dockerImage'],
+        });
+      }
+      return;
+    }
+
+    if (!env.composeFile) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'composeFile is required when runtimeKind is docker-compose',
+        path: ['composeFile'],
+      });
+    }
+    if (!env.composeService) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'composeService is required when runtimeKind is docker-compose',
+        path: ['composeService'],
+      });
+    }
+    if (!env.appPort) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'appPort is required when runtimeKind is docker-compose',
+        path: ['appPort'],
+      });
+    }
+  });
 export const createServiceSchema = registry.register(
   'CreateServiceRequest',
   z
@@ -29,15 +80,7 @@ export const createServiceSchema = registry.register(
       registryUsername: registryField.optional(),
       registryPassword: registryField.optional(),
       environments: z
-        .array(
-          z.object({
-            label: z.string().min(2),
-            dockerImage: z.string().min(3),
-            appPort: z.number().int().min(1).max(65535).optional(),
-            weightPercent: z.number().min(0).max(100).optional(),
-            envVars: envVarsField.optional(),
-          }),
-        )
+        .array(environmentConfigSchema)
         .superRefine((envs, ctx) => {
           const labels = envs.map((env) => env.label.toLowerCase());
           if (!labels.includes('slot-a') || !labels.includes('slot-b')) {
@@ -65,8 +108,20 @@ export const createServiceSchema = registry.register(
         name: 'billing-api',
         description: 'Handles invoices',
         environments: [
-          { label: 'slot-a', dockerImage: 'switchyard-sample:latest', appPort: 4000, weightPercent: 0 },
-          { label: 'slot-b', dockerImage: 'switchyard-sample:latest', appPort: 4000, weightPercent: 100 },
+          {
+            label: 'slot-a',
+            runtimeKind: 'docker',
+            dockerImage: 'switchyard-sample:latest',
+            appPort: 4000,
+            weightPercent: 0,
+          },
+          {
+            label: 'slot-b',
+            runtimeKind: 'docker',
+            dockerImage: 'switchyard-sample:latest',
+            appPort: 4000,
+            weightPercent: 100,
+          },
         ],
       },
     }),
@@ -82,16 +137,7 @@ export const updateServiceSchema = registry.register(
       registryHost: z.string().trim().optional(),
       registryUsername: z.string().trim().optional(),
       registryPassword: registryField.optional(),
-      environments: z
-        .array(
-          z.object({
-            label: z.string().min(2),
-            dockerImage: z.string().min(3).optional(),
-            appPort: z.number().int().min(1).max(65535).optional(),
-            envVars: envVarsField.optional(),
-          }),
-        )
-        .optional(),
+      environments: z.array(environmentConfigSchema).optional(),
     })
     .openapi({
       description: 'Partial update for existing service metadata or environment configuration.',

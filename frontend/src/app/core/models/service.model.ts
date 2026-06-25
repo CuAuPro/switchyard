@@ -1,16 +1,21 @@
 export type EnvironmentStatus = 'unknown' | 'healthy' | 'degraded' | 'unhealthy' | 'draining';
 export type ContainerState = 'running' | 'stopped';
 export type UserRole = 'viewer' | 'operator' | 'admin';
+export type RuntimeKind = 'docker' | 'docker-compose';
 
 export interface ServiceEnvironment {
   id: string;
   label: string;
+  runtimeKind?: RuntimeKind;
   targetUrl: string;
   status: EnvironmentStatus;
   weightPercent: number;
   isActive: boolean;
   lastLatencyMs?: number | null;
   dockerImage?: string | null;
+  composeFile?: string | null;
+  composeService?: string | null;
+  composeProjectName?: string | null;
   hostPort: number | null;
   appPort: number | null;
   envVars?: Record<string, string>;

@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 export type ContainerState = 'running' | 'stopped';
+export type RuntimeKind = 'docker' | 'docker-compose';
 
 export type EnvironmentMetadata = {
   hostPort?: number;
@@ -8,6 +9,10 @@ export type EnvironmentMetadata = {
   containerState?: ContainerState;
   containerName?: string;
   envVars?: Record<string, string>;
+  runtimeKind?: RuntimeKind;
+  composeFile?: string;
+  composeService?: string;
+  composeProjectName?: string;
 };
 
 export const parseEnvironmentMetadata = (
@@ -21,6 +26,14 @@ export const parseEnvironmentMetadata = (
       ? value.containerState
       : undefined;
   const containerName = typeof value?.containerName === 'string' ? value.containerName : undefined;
+  const runtimeKind =
+    value?.runtimeKind === 'docker' || value?.runtimeKind === 'docker-compose'
+      ? value.runtimeKind
+      : undefined;
+  const composeFile = typeof value?.composeFile === 'string' ? value.composeFile : undefined;
+  const composeService = typeof value?.composeService === 'string' ? value.composeService : undefined;
+  const composeProjectName =
+    typeof value?.composeProjectName === 'string' ? value.composeProjectName : undefined;
   let envVars: Record<string, string> | undefined;
   if (value?.envVars && typeof value.envVars === 'object' && !Array.isArray(value.envVars)) {
     const parsed: Record<string, string> = {};
@@ -33,5 +46,15 @@ export const parseEnvironmentMetadata = (
       envVars = parsed;
     }
   }
-  return { hostPort, appPort, containerState, containerName, envVars };
+  return {
+    hostPort,
+    appPort,
+    containerState,
+    containerName,
+    envVars,
+    runtimeKind,
+    composeFile,
+    composeService,
+    composeProjectName,
+  };
 };

@@ -7,8 +7,12 @@ export type ClientOptions = {
 export type ServiceEnvironment = {
     id: string;
     label: string;
+    runtimeKind?: 'docker' | 'docker-compose';
     targetUrl: string;
     dockerImage?: string | null;
+    composeFile?: string | null;
+    composeService?: string | null;
+    composeProjectName?: string | null;
     status: 'unknown' | 'healthy' | 'degraded' | 'unhealthy' | 'draining';
     weightPercent: number;
     isActive: boolean;
@@ -124,7 +128,11 @@ export type CreateServiceRequest = {
     registryPassword?: string;
     environments: Array<{
         label: string;
-        dockerImage: string;
+        runtimeKind?: 'docker' | 'docker-compose';
+        dockerImage?: string;
+        composeFile?: string;
+        composeService?: string;
+        composeProjectName?: string;
         appPort?: number;
         weightPercent?: number;
         envVars?: {
@@ -145,8 +153,13 @@ export type UpdateServiceRequest = {
     registryPassword?: string;
     environments?: Array<{
         label: string;
+        runtimeKind?: 'docker' | 'docker-compose';
         dockerImage?: string;
+        composeFile?: string;
+        composeService?: string;
+        composeProjectName?: string;
         appPort?: number;
+        weightPercent?: number;
         envVars?: {
             [key: string]: string;
         };

@@ -1,6 +1,9 @@
 import { execFile } from 'child_process';
+import { access, mkdir, writeFile } from 'fs/promises';
+import path from 'path';
 import { promisify } from 'util';
 import { spawn } from 'child_process';
+import YAML from 'yaml';
 
 const execFileAsync = promisify(execFile);
 
@@ -20,6 +23,16 @@ export type DockerRunOptions = {
   registryAuth?: DockerRegistryAuth;
 };
 
+export type DockerComposeOptions = {
+  composeFile: string;
+  serviceName: string;
+  projectName: string;
+  containerName: string;
+  appPort: number;
+  env?: Record<string, string>;
+  network?: string;
+};
+
 const runDockerCommand = async (args: string[]) => {
   await execFileAsync('docker', args).catch((error) => {
     // Ignore non-zero exit for stop/rm commands when containers do not exist.
@@ -28,6 +41,70 @@ const runDockerCommand = async (args: string[]) => {
     }
     throw error;
   });
+};
+
+const ensureComposePluginInstalled = async () => {
+  try {
+    await execFileAsync('docker', ['compose', 'version']);
+  } catch {
+    throw new Error(
+      'docker compose plugin is not installed on the host. Install Docker Compose v2 on the host and retry.',
+    );
+  }
+};
+
+const resolveComposeFile = async (composeFile: string) => {
+  const resolved = path.resolve(composeFile);
+  try {
+    await access(resolved);
+    return resolved;
+  } catch {
+    throw new Error(
+      `Compose file not found at ${resolved}. If backend runs in Docker, mount the compose project path into the backend container first.`,
+    );
+  }
+};
+
+const ensureComposeOverrideFile = async ({
+  composeFile,
+  serviceName,
+  projectName,
+  containerName,
+  appPort,
+  env,
+  network,
+}: DockerComposeOptions) => {
+  const resolvedComposeFile = await resolveComposeFile(composeFile);
+  const overrideRoot = path.resolve(process.cwd(), '.switchyard', 'compose-overrides');
+  await mkdir(overrideRoot, { recursive: true });
+  const overridePath = path.join(overrideRoot, `${projectName}.override.yml`);
+  const overrideDocument = {
+    services: {
+      [serviceName]: {
+        container_name: containerName,
+        environment: env && Object.keys(env).length > 0 ? env : undefined,
+        networks: network
+          ? {
+              default: {},
+              switchyard_external: {
+                aliases: [containerName],
+              },
+            }
+          : undefined,
+      },
+    },
+    networks: network
+      ? {
+          switchyard_external: {
+            external: true,
+            name: network,
+          },
+        }
+      : undefined,
+  };
+
+  await writeFile(overridePath, YAML.stringify(overrideDocument), 'utf8');
+  return { overridePath, resolvedComposeFile, appPort };
 };
 
 export const removeDockerContainer = async (name: string) => {
@@ -94,4 +171,39 @@ export const getDockerContainerState = async (
   } catch {
     return 'missing';
   }
+};
+
+export const ensureDockerComposeProject = async (options: DockerComposeOptions) => {
+  await ensureComposePluginInstalled();
+  const { overridePath, resolvedComposeFile } = await ensureComposeOverrideFile(options);
+  await execFileAsync('docker', [
+    'compose',
+    '-f',
+    resolvedComposeFile,
+    '-f',
+    overridePath,
+    '-p',
+    options.projectName,
+    'up',
+    '-d',
+    options.serviceName,
+  ]);
+};
+
+export const stopDockerComposeProject = async (options: Pick<DockerComposeOptions, 'composeFile' | 'projectName'>) => {
+  await ensureComposePluginInstalled();
+  const resolvedComposeFile = await resolveComposeFile(options.composeFile);
+  await execFileAsync('docker', ['compose', '-f', resolvedComposeFile, '-p', options.projectName, 'stop']).catch(
+    () => undefined,
+  );
+};
+
+export const removeDockerComposeProject = async (
+  options: Pick<DockerComposeOptions, 'composeFile' | 'projectName'>,
+) => {
+  await ensureComposePluginInstalled();
+  const resolvedComposeFile = await resolveComposeFile(options.composeFile);
+  await execFileAsync('docker', ['compose', '-f', resolvedComposeFile, '-p', options.projectName, 'down']).catch(
+    () => undefined,
+  );
 };

@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 
-import { Service, ServiceEnvironment, EnvironmentStatus, ServiceActivity } from '../../core/models/service.model';
+import { Service, ServiceEnvironment, EnvironmentStatus, ServiceActivity, RuntimeKind } from '../../core/models/service.model';
 import { ApiService, UpdateServicePayload, CreateServicePayload, SystemStatsPayload } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { RealtimeService } from '../../core/services/realtime.service';
@@ -72,7 +72,11 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       registryHost: [''],
       registryUsername: [''],
       registryPassword: [''],
-      dockerImage: ['cuaupro/switchyard-sample:latest', [Validators.required, Validators.minLength(3)]],
+      runtimeKind: ['docker' as RuntimeKind, Validators.required],
+      dockerImage: ['cuaupro/switchyard-sample:latest'],
+      composeFile: [''],
+      composeService: [''],
+      composeProjectName: [''],
       appPort: [4000, [Validators.required, Validators.min(1), Validators.max(65535)]],
       healthEndpoint: [''],
       envVarsText: [''],
@@ -147,7 +151,11 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       registryHost,
       registryUsername,
       registryPassword,
+      runtimeKind,
       dockerImage,
+      composeFile,
+      composeService,
+      composeProjectName,
       appPort,
       healthEndpoint,
       envVarsText,
@@ -164,8 +172,28 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       name,
       description: description?.trim() || undefined,
       environments: [
-        { label: 'slot-a', dockerImage, appPort: appPortNum, weightPercent: 0, envVars: parsedEnvVars },
-        { label: 'slot-b', dockerImage, appPort: appPortNum, weightPercent: 100, envVars: parsedEnvVars },
+        {
+          label: 'slot-a',
+          runtimeKind,
+          dockerImage: runtimeKind === 'docker' ? dockerImage : undefined,
+          composeFile: runtimeKind === 'docker-compose' ? composeFile?.trim() || undefined : undefined,
+          composeService: runtimeKind === 'docker-compose' ? composeService?.trim() || undefined : undefined,
+          composeProjectName: runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
+          appPort: appPortNum,
+          weightPercent: 0,
+          envVars: parsedEnvVars,
+        },
+        {
+          label: 'slot-b',
+          runtimeKind,
+          dockerImage: runtimeKind === 'docker' ? dockerImage : undefined,
+          composeFile: runtimeKind === 'docker-compose' ? composeFile?.trim() || undefined : undefined,
+          composeService: runtimeKind === 'docker-compose' ? composeService?.trim() || undefined : undefined,
+          composeProjectName: runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
+          appPort: appPortNum,
+          weightPercent: 100,
+          envVars: parsedEnvVars,
+        },
       ],
     };
     const repoTrimmed = repositoryUrl?.trim();
@@ -200,7 +228,11 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
             registryHost: '',
             registryUsername: '',
             registryPassword: '',
+            runtimeKind: 'docker',
             dockerImage: 'cuaupro/switchyard-sample:latest',
+            composeFile: '',
+            composeService: '',
+            composeProjectName: '',
             appPort: 4000,
             healthEndpoint: '',
             envVarsText: '',
@@ -372,14 +404,20 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     const form = this.envForms.get(environment.id);
     if (!form?.valid || !this.canEdit(environment)) return;
     this.setEnvSaving(environment.id, true);
-    const { dockerImage, appPort, envVarsText } = form.getRawValue();
+    const { runtimeKind, dockerImage, composeFile, composeService, composeProjectName, appPort, envVarsText } =
+      form.getRawValue();
     const parsedEnvVars = this.parseEnvVarsText(envVarsText);
     this.api
       .updateService(service.id, {
         environments: [
           {
             label: environment.label,
-            dockerImage,
+            runtimeKind,
+            dockerImage: runtimeKind === 'docker' ? dockerImage : undefined,
+            composeFile: runtimeKind === 'docker-compose' ? composeFile?.trim() || undefined : undefined,
+            composeService: runtimeKind === 'docker-compose' ? composeService?.trim() || undefined : undefined,
+            composeProjectName:
+              runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
             appPort: Number(appPort),
             envVars: parsedEnvVars,
           },
@@ -506,25 +544,31 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
 
   startTooltip(env: ServiceEnvironment) {
     if (env.containerState === 'running') {
-      return 'Container already running';
+      return env.runtimeKind === 'docker-compose' ? 'Compose stack already running' : 'Container already running';
     }
     return '';
   }
 
   stopTooltip(env: ServiceEnvironment) {
     if (env.containerState !== 'running') {
-      return 'Start the container first';
+      return env.runtimeKind === 'docker-compose' ? 'Start the compose stack first' : 'Start the container first';
     }
     if (env.isActive) {
       return 'Stopping the active slot requires confirmation';
     }
-    return 'Stop container but keep it for later restart';
+    return env.runtimeKind === 'docker-compose'
+      ? 'Stop the compose project but keep its config for later restart'
+      : 'Stop container but keep it for later restart';
   }
 
   removeTooltip(env: ServiceEnvironment) {
     if (!this.isOperator()) return 'Operator role required';
-    if (env.containerState !== 'stopped') return 'Stop container before removing it';
-    return 'Remove stopped container';
+    if (env.containerState !== 'stopped') {
+      return env.runtimeKind === 'docker-compose'
+        ? 'Stop compose stack before removing it'
+        : 'Stop container before removing it';
+    }
+    return env.runtimeKind === 'docker-compose' ? 'Remove stopped compose stack' : 'Remove stopped container';
   }
 
   serviceEditTooltip(service: Service) {
@@ -689,7 +733,11 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       this.envForms.set(
         env.id,
         this.fb.nonNullable.group({
-          dockerImage: ['', [Validators.required, Validators.minLength(3)]],
+          runtimeKind: [(env.runtimeKind ?? 'docker') as RuntimeKind, Validators.required],
+          dockerImage: [''],
+          composeFile: [''],
+          composeService: [''],
+          composeProjectName: [''],
           appPort: [4000, [Validators.required, Validators.min(1), Validators.max(65535)]],
           envVarsText: [''],
         }),
@@ -697,12 +745,20 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     }
     this.envForms.get(env.id)?.patchValue(
       {
+        runtimeKind: (env.runtimeKind ?? 'docker') as RuntimeKind,
         dockerImage: env.dockerImage ?? '',
+        composeFile: env.composeFile ?? '',
+        composeService: env.composeService ?? '',
+        composeProjectName: env.composeProjectName ?? '',
         appPort: env.appPort ?? 4000,
         envVarsText: this.formatEnvVars(env.envVars),
       },
       { emitEvent: false },
     );
+  }
+
+  runtimeKindLabel(kind?: RuntimeKind) {
+    return kind === 'docker-compose' ? 'docker compose' : 'docker';
   }
 
   private parseEnvVarsText(raw: string): Record<string, string> | undefined {

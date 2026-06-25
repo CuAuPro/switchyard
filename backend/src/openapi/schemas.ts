@@ -8,8 +8,12 @@ export const ServiceEnvironmentSchema = registry.register(
     .object({
       id: z.string(),
       label: z.string(),
+      runtimeKind: z.enum(['docker', 'docker-compose']).optional(),
       targetUrl: z.string().url(),
       dockerImage: z.string().nullable().optional(),
+      composeFile: z.string().nullable().optional(),
+      composeService: z.string().nullable().optional(),
+      composeProjectName: z.string().nullable().optional(),
       status: z.enum(['unknown', 'healthy', 'degraded', 'unhealthy', 'draining']),
       weightPercent: z.number().int(),
       isActive: z.boolean(),
@@ -25,6 +29,7 @@ export const ServiceEnvironmentSchema = registry.register(
       example: {
         id: 'env1',
         label: 'blue',
+        runtimeKind: 'docker',
         targetUrl: 'http://sample-blue:4001',
         dockerImage: 'switchyard-sample:latest',
         status: 'healthy',

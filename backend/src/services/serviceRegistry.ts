@@ -16,11 +16,14 @@ import { regenerateCaddyfile } from '../lib/caddyfile.js';
 import {
   type DockerRegistryAuth,
   ensureDockerContainer,
+  ensureDockerComposeProject,
   getDockerContainerState,
+  removeDockerComposeProject,
   removeDockerContainer,
+  stopDockerComposeProject,
   stopDockerContainer,
 } from '../lib/docker.js';
-import { parseEnvironmentMetadata, ContainerState } from '../lib/environmentMetadata.js';
+import { parseEnvironmentMetadata, ContainerState, RuntimeKind } from '../lib/environmentMetadata.js';
 import { findAvailablePort, isPortAvailable } from '../lib/ports.js';
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../middleware/errorHandler.js';
@@ -37,7 +40,11 @@ type ServiceInput = {
   registryPassword?: string;
   environments: Array<{
     label: string;
-    dockerImage: string;
+    runtimeKind?: RuntimeKind;
+    dockerImage?: string;
+    composeFile?: string;
+    composeService?: string;
+    composeProjectName?: string;
     appPort?: number;
     weightPercent?: number;
     envVars?: Record<string, string>;
@@ -62,7 +69,11 @@ type SwitchInput = {
 
 type EnvironmentUpdateInput = {
   label: string;
+  runtimeKind?: RuntimeKind;
   dockerImage?: string;
+  composeFile?: string;
+  composeService?: string;
+  composeProjectName?: string;
   appPort?: number;
   envVars?: Record<string, string>;
 };
@@ -155,8 +166,12 @@ const SLOT_B_LABEL = 'slot-b';
 
 const buildContainerName = (serviceName: string, label: string) =>
   `switchyard-${sanitizeName(serviceName)}-${sanitizeName(label)}`;
+const buildComposeProjectName = (serviceName: string, label: string) =>
+  `switchyard-${sanitizeName(serviceName)}-${sanitizeName(label)}`;
 
 const parseMetadata = parseEnvironmentMetadata;
+const normalizeRuntimeKind = (value?: string | null): RuntimeKind =>
+  value === 'docker-compose' ? 'docker-compose' : 'docker';
 
 const normalizeEnvVars = (envVars?: Record<string, string>): Record<string, string> | undefined => {
   if (!envVars) return undefined;
@@ -285,11 +300,25 @@ const buildEnvRecord = async ({
   const hostPort = await reserveHostPort(existingHostPort, usedPorts);
   const appPort = input.appPort ?? existingAppPort ?? 4000;
   const envVars = normalizeEnvVars(input.envVars) ?? existingEnvVars;
-  const dockerImage = resolveDockerImage(input, existing?.dockerImage);
+  const runtimeKind = normalizeRuntimeKind(input.runtimeKind ?? existingMeta.runtimeKind);
+  const dockerImage = runtimeKind === 'docker' ? resolveDockerImage(input, existing?.dockerImage) : null;
   const containerName = buildContainerName(serviceName, label);
+  const composeFile = runtimeKind === 'docker-compose' ? normalizeTextField(input.composeFile) ?? existingMeta.composeFile : undefined;
+  const composeService =
+    runtimeKind === 'docker-compose' ? normalizeTextField(input.composeService) ?? existingMeta.composeService : undefined;
+  const composeProjectName =
+    runtimeKind === 'docker-compose'
+      ? normalizeTextField(input.composeProjectName) ?? existingMeta.composeProjectName ?? buildComposeProjectName(serviceName, label)
+      : undefined;
+  if (runtimeKind === 'docker-compose' && !envConfig.dockerNetwork) {
+    throw new HttpError(400, 'docker-compose mode requires DOCKER_NETWORK so Switchyard can route to the ingress container');
+  }
 
-  if (!dockerImage) {
+  if (runtimeKind === 'docker' && !dockerImage) {
     throw new HttpError(400, `Environment ${label} requires a docker image`);
+  }
+  if (runtimeKind === 'docker-compose' && (!composeFile || !composeService)) {
+    throw new HttpError(400, `Environment ${label} requires composeFile and composeService in docker-compose mode`);
   }
 
   const metadata = mergeMetadata(existing?.metadata, {
@@ -297,6 +326,10 @@ const buildEnvRecord = async ({
     appPort,
     envVars,
     containerName,
+    runtimeKind,
+    composeFile,
+    composeService,
+    composeProjectName,
   });
 
   if (metadata.containerState !== 'running' && metadata.containerState !== 'stopped') {
@@ -338,8 +371,12 @@ const serializeService = (service: ServiceWithRelations) => {
       return {
         id: env.id,
         label: env.label,
+        runtimeKind: meta.runtimeKind ?? 'docker',
         targetUrl: env.targetUrl,
         dockerImage: env.dockerImage,
+        composeFile: meta.composeFile ?? null,
+        composeService: meta.composeService ?? null,
+        composeProjectName: meta.composeProjectName ?? null,
         weightPercent: env.weightPercent,
         isActive: env.isActive,
         status: env.status,
@@ -411,11 +448,11 @@ const provisionDocker = async (
   if (!envConfig.dockerAutostart) return;
 
   for (const env of environments) {
-    if (!env.dockerImage) continue;
     const parsed = parseMetadata(env.metadata);
     const { hostPort, appPort, envVars: customEnvVars } = parsed;
     if (!hostPort || !appPort) continue;
     const containerName = parsed.containerName ?? buildContainerName(serviceName, env.label);
+    const runtimeKind = parsed.runtimeKind ?? 'docker';
     const envVars = {
       ...(customEnvVars ?? {}),
       PORT: `${appPort}`,
@@ -423,19 +460,38 @@ const provisionDocker = async (
       APP_COLOR: env.label,
       APP_VERSION: `bootstrap-${new Date().toISOString()}`,
     };
-    const runtimeImage = resolveRuntimeDockerImage(env.dockerImage, serviceConfig.registryHost);
-    await ensureDockerContainer({
-      name: containerName,
-      image: runtimeImage,
-      hostPort,
-      containerPort: appPort,
-      env: envVars,
-      network: envConfig.dockerNetwork || undefined,
-      registryAuth,
-    }).catch((error) => {
-      console.error(`[DOCKER] Failed to start ${containerName}`, error);
-      throw new HttpError(500, `Failed to start docker container for ${env.label}`);
-    });
+    if (runtimeKind === 'docker-compose') {
+      if (!parsed.composeFile || !parsed.composeService || !parsed.composeProjectName) {
+        throw new HttpError(400, `Environment ${env.label} is missing compose settings`);
+      }
+      await ensureDockerComposeProject({
+        composeFile: parsed.composeFile,
+        serviceName: parsed.composeService,
+        projectName: parsed.composeProjectName,
+        containerName,
+        appPort,
+        env: envVars,
+        network: envConfig.dockerNetwork || undefined,
+      }).catch((error) => {
+        console.error(`[COMPOSE] Failed to start ${parsed.composeProjectName}`, error);
+        throw new HttpError(500, error instanceof Error ? error.message : `Failed to start compose stack for ${env.label}`);
+      });
+    } else {
+      if (!env.dockerImage) continue;
+      const runtimeImage = resolveRuntimeDockerImage(env.dockerImage, serviceConfig.registryHost);
+      await ensureDockerContainer({
+        name: containerName,
+        image: runtimeImage,
+        hostPort,
+        containerPort: appPort,
+        env: envVars,
+        network: envConfig.dockerNetwork || undefined,
+        registryAuth,
+      }).catch((error) => {
+        console.error(`[DOCKER] Failed to start ${containerName}`, error);
+        throw new HttpError(500, `Failed to start docker container for ${env.label}`);
+      });
+    }
 
     const updatedMetadata = mergeMetadata(env.metadata, {
       hostPort,
@@ -629,6 +685,7 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
 
       const metadataPatch: Record<string, Prisma.JsonValue | undefined> = {};
       const parsed = parseMetadata(target.metadata);
+      const nextRuntimeKind = normalizeRuntimeKind(envInput.runtimeKind ?? parsed.runtimeKind);
       const envChangeDetails: string[] = [];
       const envMetadata: Record<string, unknown> = {};
 
@@ -652,6 +709,19 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
       }
 
       const envUpdateData: Prisma.ServiceEnvironmentUpdateInput = {};
+      if (nextRuntimeKind !== (parsed.runtimeKind ?? 'docker')) {
+        if (parsed.containerState === 'running') {
+          throw new HttpError(400, `Stop ${envInput.label} before changing orchestration mode`);
+        }
+        metadataPatch.runtimeKind = nextRuntimeKind;
+        if (nextRuntimeKind === 'docker') {
+          metadataPatch.composeFile = undefined;
+          metadataPatch.composeService = undefined;
+          metadataPatch.composeProjectName = undefined;
+        }
+        envChangeDetails.push(`runtime ${parsed.runtimeKind ?? 'docker'} -> ${nextRuntimeKind}`);
+        envMetadata.runtimeKind = nextRuntimeKind;
+      }
       if (
         typeof envInput.dockerImage === 'string' &&
         envInput.dockerImage.length > 0 &&
@@ -660,6 +730,36 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
         envUpdateData.dockerImage = envInput.dockerImage;
         envChangeDetails.push(`image -> ${envInput.dockerImage}`);
         envMetadata.dockerImage = envInput.dockerImage;
+      }
+      if (nextRuntimeKind === 'docker-compose' && target.dockerImage !== null) {
+        envUpdateData.dockerImage = null;
+      }
+      if (typeof envInput.composeFile === 'string' && envInput.composeFile.trim() !== parsed.composeFile) {
+        if (parsed.containerState === 'running') {
+          throw new HttpError(400, `Stop ${envInput.label} before changing composeFile`);
+        }
+        metadataPatch.composeFile = envInput.composeFile.trim();
+        envChangeDetails.push('composeFile updated');
+        envMetadata.composeFile = envInput.composeFile.trim();
+      }
+      if (typeof envInput.composeService === 'string' && envInput.composeService.trim() !== parsed.composeService) {
+        if (parsed.containerState === 'running') {
+          throw new HttpError(400, `Stop ${envInput.label} before changing composeService`);
+        }
+        metadataPatch.composeService = envInput.composeService.trim();
+        envChangeDetails.push('composeService updated');
+        envMetadata.composeService = envInput.composeService.trim();
+      }
+      if (
+        typeof envInput.composeProjectName === 'string' &&
+        envInput.composeProjectName.trim() !== (parsed.composeProjectName ?? buildComposeProjectName(service.name, target.label))
+      ) {
+        if (parsed.containerState === 'running') {
+          throw new HttpError(400, `Stop ${envInput.label} before changing composeProjectName`);
+        }
+        metadataPatch.composeProjectName = envInput.composeProjectName.trim();
+        envChangeDetails.push('composeProjectName updated');
+        envMetadata.composeProjectName = envInput.composeProjectName.trim();
       }
       if (Object.keys(metadataPatch).length > 0) {
         envUpdateData.metadata = mergeMetadata(target.metadata, metadataPatch);
@@ -763,10 +863,11 @@ export const startEnvironment = async (input: EnvironmentToggleInput, actor: Act
   const environment = service.environments.find((env) => env.label === input.environmentLabel);
   if (!environment) throw new HttpError(404, 'Environment not found');
   const parsed = parseMetadata(environment.metadata);
+  const runtimeKind = parsed.runtimeKind ?? 'docker';
   if (parsed.containerState === 'running') {
     throw new HttpError(400, `${environment.label} is already running`);
   }
-  if (!environment.dockerImage) {
+  if (runtimeKind === 'docker' && !environment.dockerImage) {
     throw new HttpError(400, `Environment ${environment.label} is missing a docker image`);
   }
   if (!parsed.appPort) {
@@ -786,22 +887,39 @@ export const startEnvironment = async (input: EnvironmentToggleInput, actor: Act
     APP_VERSION: `manual-${new Date().toISOString()}`,
   };
 
-  await ensureDockerContainer({
-    name: containerName,
-    image: resolveRuntimeDockerImage(
-      environment.dockerImage,
-      readOptionalStringField(service as unknown as Record<string, unknown>, 'registryHost'),
-    ),
-    hostPort,
-    containerPort: parsed.appPort,
-    env: envVars,
-    network: envConfig.dockerNetwork || undefined,
-    registryAuth: buildRegistryAuth({
-      registryHost: readOptionalStringField(serviceRecord, 'registryHost'),
-      registryUsername: readOptionalStringField(serviceRecord, 'registryUsername'),
-      registryPassword: readOptionalStringField(serviceRecord, 'registryPassword'),
-    }),
-  });
+  if (runtimeKind === 'docker-compose') {
+    if (!parsed.composeFile || !parsed.composeService || !parsed.composeProjectName) {
+      throw new HttpError(400, `Environment ${environment.label} is missing compose settings`);
+    }
+    await ensureDockerComposeProject({
+      composeFile: parsed.composeFile,
+      serviceName: parsed.composeService,
+      projectName: parsed.composeProjectName,
+      containerName,
+      appPort: parsed.appPort,
+      env: envVars,
+      network: envConfig.dockerNetwork || undefined,
+    }).catch((error) => {
+      throw new HttpError(500, error instanceof Error ? error.message : `Failed to start compose stack for ${environment.label}`);
+    });
+  } else {
+    await ensureDockerContainer({
+      name: containerName,
+      image: resolveRuntimeDockerImage(
+        environment.dockerImage!,
+        readOptionalStringField(service as unknown as Record<string, unknown>, 'registryHost'),
+      ),
+      hostPort,
+      containerPort: parsed.appPort,
+      env: envVars,
+      network: envConfig.dockerNetwork || undefined,
+      registryAuth: buildRegistryAuth({
+        registryHost: readOptionalStringField(serviceRecord, 'registryHost'),
+        registryUsername: readOptionalStringField(serviceRecord, 'registryUsername'),
+        registryPassword: readOptionalStringField(serviceRecord, 'registryPassword'),
+      }),
+    });
+  }
 
   const updatedMetadata = mergeMetadata(environment.metadata, {
     hostPort,
@@ -844,7 +962,14 @@ export const stopEnvironment = async (input: EnvironmentToggleInput, actor: Acto
   }
 
   const containerName = parsed.containerName ?? buildContainerName(service.name, environment.label);
-  await stopDockerContainer(containerName).catch(() => undefined);
+  if ((parsed.runtimeKind ?? 'docker') === 'docker-compose' && parsed.composeFile && parsed.composeProjectName) {
+    await stopDockerComposeProject({
+      composeFile: parsed.composeFile,
+      projectName: parsed.composeProjectName,
+    }).catch(() => undefined);
+  } else {
+    await stopDockerContainer(containerName).catch(() => undefined);
+  }
 
   await prisma.serviceEnvironment.update({
     where: { id: environment.id },
@@ -878,7 +1003,14 @@ export const removeEnvironment = async (input: EnvironmentToggleInput, actor: Ac
   }
 
   const containerName = parsed.containerName ?? buildContainerName(service.name, environment.label);
-  await removeDockerContainer(containerName).catch(() => undefined);
+  if ((parsed.runtimeKind ?? 'docker') === 'docker-compose' && parsed.composeFile && parsed.composeProjectName) {
+    await removeDockerComposeProject({
+      composeFile: parsed.composeFile,
+      projectName: parsed.composeProjectName,
+    }).catch(() => undefined);
+  } else {
+    await removeDockerContainer(containerName).catch(() => undefined);
+  }
 
   await prisma.serviceEnvironment.update({
     where: { id: environment.id },
@@ -986,8 +1118,20 @@ export const deleteService = async (serviceId: string, actor: ActorUser) => {
 
   for (const environment of service.environments) {
     const containerName = buildContainerName(service.name, environment.label);
-    await stopDockerContainer(containerName).catch(() => undefined);
-    await removeDockerContainer(containerName).catch(() => undefined);
+    const parsed = parseMetadata(environment.metadata);
+    if ((parsed.runtimeKind ?? 'docker') === 'docker-compose' && parsed.composeFile && parsed.composeProjectName) {
+      await stopDockerComposeProject({
+        composeFile: parsed.composeFile,
+        projectName: parsed.composeProjectName,
+      }).catch(() => undefined);
+      await removeDockerComposeProject({
+        composeFile: parsed.composeFile,
+        projectName: parsed.composeProjectName,
+      }).catch(() => undefined);
+    } else {
+      await stopDockerContainer(containerName).catch(() => undefined);
+      await removeDockerContainer(containerName).catch(() => undefined);
+    }
   }
 
   await prisma.service.delete({ where: { id: service.id } });
