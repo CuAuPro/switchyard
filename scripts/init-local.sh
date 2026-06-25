@@ -12,6 +12,21 @@ if [ -f "$ROOT/.env" ]; then
   set +a
 fi
 
+mkdir -p "$ROOT/caddy/config" "$ROOT/caddy/data"
+if [ -d "$ROOT/caddy/Caddyfile" ]; then
+  echo "caddy/Caddyfile is a directory. Remove it and rerun."
+  exit 1
+fi
+if [ ! -f "$ROOT/caddy/Caddyfile" ]; then
+  if [ -f "$ROOT/caddy/Caddyfile.template" ]; then
+    echo "Creating caddy/Caddyfile from caddy/Caddyfile.template"
+    cp "$ROOT/caddy/Caddyfile.template" "$ROOT/caddy/Caddyfile"
+  else
+    echo "caddy/Caddyfile is missing and caddy/Caddyfile.template was not found."
+    exit 1
+  fi
+fi
+
 approve_builds_if_interactive() {
   if [ -t 0 ]; then
     pnpm approve-builds || true

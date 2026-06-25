@@ -43,6 +43,16 @@ if (Test-Path "backend/switchyard.db" -PathType Container) {
 if (-not (Test-Path "backend/switchyard.db")) {
   New-Item -ItemType File -Path "backend/switchyard.db" | Out-Null
 }
+if (Test-Path "caddy/Caddyfile" -PathType Container) {
+  throw "caddy/Caddyfile is a directory. Remove it and rerun."
+}
+if (-not (Test-Path "caddy/Caddyfile" -PathType Leaf)) {
+  if (-not (Test-Path "caddy/Caddyfile.template" -PathType Leaf)) {
+    throw "caddy/Caddyfile is missing and caddy/Caddyfile.template was not found."
+  }
+  Write-Host "Creating caddy/Caddyfile from caddy/Caddyfile.template"
+  Copy-Item -LiteralPath "caddy/Caddyfile.template" -Destination "caddy/Caddyfile"
+}
 
 Write-Host "Ensuring Caddy admin endpoint is running"
 Invoke-Compose up "--detach" caddy

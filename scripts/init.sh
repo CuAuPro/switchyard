@@ -35,6 +35,19 @@ if [[ -d backend/switchyard.db ]]; then
   exit 1
 fi
 touch backend/switchyard.db
+if [[ -d caddy/Caddyfile ]]; then
+  echo "caddy/Caddyfile is a directory. Remove it and rerun."
+  exit 1
+fi
+if [[ ! -f caddy/Caddyfile ]]; then
+  if [[ -f caddy/Caddyfile.template ]]; then
+    echo "Creating caddy/Caddyfile from caddy/Caddyfile.template"
+    cp caddy/Caddyfile.template caddy/Caddyfile
+  else
+    echo "caddy/Caddyfile is missing and caddy/Caddyfile.template was not found."
+    exit 1
+  fi
+fi
 
 echo "Ensuring Caddy admin endpoint is running"
 compose up -d caddy
