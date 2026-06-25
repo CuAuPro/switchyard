@@ -13,9 +13,22 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import type * as MonacoNamespace from 'monaco-editor';
 
 type MonacoApi = typeof MonacoNamespace;
+type MonacoLoader = {
+  (dependencies: string[], callback: () => void, errorCallback?: (error: unknown) => void): void;
+  config(config: { paths: Record<string, string> }): void;
+};
 
 let monacoLoader: Promise<MonacoApi> | null = null;
 let monacoCssLoaded = false;
+
+function getMonacoRequire(): MonacoLoader | undefined {
+  const candidate = (globalThis as typeof globalThis & { require?: unknown }).require;
+  if (!candidate || typeof candidate !== 'function') {
+    return undefined;
+  }
+
+  return candidate as MonacoLoader;
+}
 
 function ensureMonacoCss() {
   if (monacoCssLoaded || document.querySelector('link[data-monaco-editor="true"]')) {
@@ -33,7 +46,7 @@ function ensureMonacoCss() {
 
 function ensureMonacoLoaderScript() {
   return new Promise<void>((resolve, reject) => {
-    if (window.require) {
+    if (getMonacoRequire()) {
       resolve();
       return;
     }
@@ -60,15 +73,19 @@ async function loadMonaco() {
     monacoLoader = (async () => {
       ensureMonacoCss();
       await ensureMonacoLoaderScript();
+      const monacoRequire = getMonacoRequire();
+      if (!monacoRequire) {
+        throw new Error('Monaco loader is unavailable');
+      }
 
-      window.require?.config({
+      monacoRequire.config({
         paths: {
           vs: '/assets/monaco/vs',
         },
       });
 
       return new Promise<MonacoApi>((resolve, reject) => {
-        window.require?.(
+        monacoRequire(
           ['vs/editor/editor.main', 'vs/basic-languages/yaml/yaml.contribution'],
           () => {
             if (!window.monaco) {
