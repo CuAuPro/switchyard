@@ -23,7 +23,7 @@ import { ServiceMetadataModalComponent } from '../../shared/components/service-m
 export class DashboardPageComponent implements OnInit, OnDestroy {
   private static readonly SERVICE_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   private static readonly SAMPLE_IMAGE = 'cuaupro/switchyard-sample:latest';
-  private static readonly SAMPLE_COMPOSE_SERVICE = 'app';
+  private static readonly SAMPLE_COMPOSE_SERVICE = 'app1';
   systemStats = signal<SystemStatsPayload | null>(null);
   systemStatsLoading = signal(false);
   systemStatsError = signal<string | null>(null);
@@ -1034,31 +1034,42 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     const rawServiceName =
       explicitServiceName ??
       String(form.get('name')?.value ?? '');
-    const serviceName = this.normalizeServiceName(rawServiceName) || DashboardPageComponent.SAMPLE_COMPOSE_SERVICE;
+    const serviceName = this.normalizeServiceName(rawServiceName);
     const composeYaml = String(composeYamlControl.value ?? '').trim();
     const composeService = String(composeServiceControl.value ?? '').trim();
     const image = String(dockerImageControl?.value ?? '').trim() || DashboardPageComponent.SAMPLE_IMAGE;
     const previousNormalizedName = this.normalizeServiceName(previousServiceName ?? '');
-    const previousSampleName = previousNormalizedName || DashboardPageComponent.SAMPLE_COMPOSE_SERVICE;
-    const currentSampleYaml = this.buildSampleComposeYaml(image, composeService || previousSampleName);
-    const previousSampleYaml = this.buildSampleComposeYaml(image, previousSampleName);
+    const previousPrimaryName = previousNormalizedName || DashboardPageComponent.SAMPLE_COMPOSE_SERVICE;
+    const currentPrimaryName = serviceName || DashboardPageComponent.SAMPLE_COMPOSE_SERVICE;
+    const currentSampleYaml = this.buildSampleComposeYaml(image, currentPrimaryName);
+    const previousSampleYaml = this.buildSampleComposeYaml(image, previousPrimaryName);
 
-    if (!composeService || composeService === previousSampleName) {
-      composeServiceControl.patchValue(serviceName, { emitEvent: false });
+    if (!composeService || composeService === previousPrimaryName) {
+      composeServiceControl.patchValue(currentPrimaryName, { emitEvent: false });
     }
 
     if (!composeYaml || composeYaml === previousSampleYaml || composeYaml === currentSampleYaml) {
-      composeYamlControl.patchValue(this.buildSampleComposeYaml(image, serviceName), { emitEvent: false });
+      composeYamlControl.patchValue(this.buildSampleComposeYaml(image, currentPrimaryName), { emitEvent: false });
     }
   }
 
-  private buildSampleComposeYaml(image: string, serviceName: string) {
+  private buildSampleComposeYaml(image: string, primaryServiceName: string) {
+    const secondaryServiceName =
+      primaryServiceName === 'app2'
+        ? 'app1'
+        : primaryServiceName.endsWith('1')
+          ? `${primaryServiceName.slice(0, -1)}2`
+          : `${primaryServiceName}-2`;
     return [
       'services:',
-      `  ${serviceName}:`,
+      `  ${primaryServiceName}:`,
       `    image: ${image}`,
       '    expose:',
       '      - "4000"',
+      `  ${secondaryServiceName}:`,
+      `    image: ${image}`,
+      '    expose:',
+      '      - "4001"',
     ].join('\n');
   }
 
