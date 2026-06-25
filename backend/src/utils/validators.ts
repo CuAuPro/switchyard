@@ -14,14 +14,14 @@ const normalizeServiceName = (value: string) =>
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
 
-const inferComposeServicePort = (composeYaml: string, composeService?: string) => {
+const extractComposeServicePorts = (composeYaml: string, composeService?: string) => {
   const parsed = YAML.parse(composeYaml);
   const services =
     parsed && typeof parsed === 'object' && !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>).services
       : undefined;
   if (!services || typeof services !== 'object' || Array.isArray(services)) {
-    return { services: undefined, port: undefined };
+    return { services: undefined, ports: [] as number[] };
   }
 
   const serviceConfig =
@@ -29,26 +29,29 @@ const inferComposeServicePort = (composeYaml: string, composeService?: string) =
       ? (services as Record<string, unknown>)[composeService]
       : undefined;
   if (!serviceConfig || typeof serviceConfig !== 'object' || Array.isArray(serviceConfig)) {
-    return { services, port: undefined };
+    return { services, ports: [] as number[] };
   }
 
+  const detectedPorts = new Set<number>();
   const record = serviceConfig as Record<string, unknown>;
   const ports = Array.isArray(record.ports) ? record.ports : [];
   for (const entry of ports) {
     if (typeof entry === 'number' && Number.isInteger(entry) && entry > 0) {
-      return { services, port: entry };
+      detectedPorts.add(entry);
+      continue;
     }
     if (typeof entry === 'string') {
       const parts = entry.split(':');
       const candidate = parts[parts.length - 1]?.split('/')[0]?.trim();
       if (candidate && /^\d+$/.test(candidate)) {
-        return { services, port: Number(candidate) };
+        detectedPorts.add(Number(candidate));
       }
+      continue;
     }
     if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
       const target = (entry as Record<string, unknown>).target;
       if (typeof target === 'number' && Number.isInteger(target) && target > 0) {
-        return { services, port: target };
+        detectedPorts.add(target);
       }
     }
   }
@@ -56,14 +59,14 @@ const inferComposeServicePort = (composeYaml: string, composeService?: string) =
   const expose = Array.isArray(record.expose) ? record.expose : [];
   for (const entry of expose) {
     if (typeof entry === 'number' && Number.isInteger(entry) && entry > 0) {
-      return { services, port: entry };
+      detectedPorts.add(entry);
     }
     if (typeof entry === 'string' && /^\d+$/.test(entry.trim())) {
-      return { services, port: Number(entry.trim()) };
+      detectedPorts.add(Number(entry.trim()));
     }
   }
 
-  return { services, port: undefined };
+  return { services, ports: [...detectedPorts].sort((a, b) => a - b) };
 };
 
 const healthEndpointField = z
@@ -126,7 +129,7 @@ const environmentConfigSchema = z
     }
     if (env.composeYaml) {
       try {
-        const { services, port } = inferComposeServicePort(env.composeYaml, env.composeService);
+        const { services, ports } = extractComposeServicePorts(env.composeYaml, env.composeService);
         if (!services || typeof services !== 'object' || Array.isArray(services)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
@@ -139,10 +142,16 @@ const environmentConfigSchema = z
             message: `composeService '${env.composeService}' was not found in docker-compose.yaml`,
             path: ['composeService'],
           });
-        } else if (!env.appPort && !port) {
+        } else if (!env.appPort && ports.length === 0) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message: 'appPort is required when it cannot be inferred from docker-compose.yaml',
+            path: ['appPort'],
+          });
+        } else if (!env.appPort && ports.length > 1) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Multiple ingress ports detected (${ports.join(', ')}). Set appPort explicitly.`,
             path: ['appPort'],
           });
         }

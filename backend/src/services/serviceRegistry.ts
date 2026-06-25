@@ -301,37 +301,40 @@ const parseComposeYamlConfig = ({
   };
 };
 
-const inferComposeServicePort = (composeYaml: string, composeService: string) => {
+const extractComposeServicePorts = (composeYaml: string, composeService: string) => {
   const parsed = YAML.parse(composeYaml);
   const services =
     parsed && typeof parsed === 'object' && !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>).services
       : undefined;
   if (!services || typeof services !== 'object' || Array.isArray(services)) {
-    return undefined;
+    return [] as number[];
   }
   const serviceConfig = (services as Record<string, unknown>)[composeService];
   if (!serviceConfig || typeof serviceConfig !== 'object' || Array.isArray(serviceConfig)) {
-    return undefined;
+    return [] as number[];
   }
 
+  const detectedPorts = new Set<number>();
   const record = serviceConfig as Record<string, unknown>;
   const ports = Array.isArray(record.ports) ? record.ports : [];
   for (const entry of ports) {
     if (typeof entry === 'number' && Number.isInteger(entry) && entry > 0) {
-      return entry;
+      detectedPorts.add(entry);
+      continue;
     }
     if (typeof entry === 'string') {
       const parts = entry.split(':');
       const candidate = parts[parts.length - 1]?.split('/')[0]?.trim();
       if (candidate && /^\d+$/.test(candidate)) {
-        return Number(candidate);
+        detectedPorts.add(Number(candidate));
       }
+      continue;
     }
     if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
       const target = (entry as Record<string, unknown>).target;
       if (typeof target === 'number' && Number.isInteger(target) && target > 0) {
-        return target;
+        detectedPorts.add(target);
       }
     }
   }
@@ -339,14 +342,14 @@ const inferComposeServicePort = (composeYaml: string, composeService: string) =>
   const expose = Array.isArray(record.expose) ? record.expose : [];
   for (const entry of expose) {
     if (typeof entry === 'number' && Number.isInteger(entry) && entry > 0) {
-      return entry;
+      detectedPorts.add(entry);
     }
     if (typeof entry === 'string' && /^\d+$/.test(entry.trim())) {
-      return Number(entry.trim());
+      detectedPorts.add(Number(entry.trim()));
     }
   }
 
-  return undefined;
+  return [...detectedPorts].sort((a, b) => a - b);
 };
 
 const mergeMetadata = (
@@ -426,10 +429,12 @@ const buildEnvRecord = async ({
             buildComposeProjectName(serviceName, label),
         })
       : undefined;
-  const inferredComposeAppPort =
+  const detectedComposePorts =
     runtimeKind === 'docker-compose' && composeConfig?.composeYaml && composeConfig.composeService
-      ? inferComposeServicePort(composeConfig.composeYaml, composeConfig.composeService)
-      : undefined;
+      ? extractComposeServicePorts(composeConfig.composeYaml, composeConfig.composeService)
+      : [];
+  const inferredComposeAppPort =
+    detectedComposePorts.length === 1 ? detectedComposePorts[0] : undefined;
   const appPort =
     runtimeKind === 'docker-compose'
       ? input.appPort ?? inferredComposeAppPort ?? existingAppPort
@@ -443,6 +448,12 @@ const buildEnvRecord = async ({
   }
   if (runtimeKind === 'docker-compose' && (!composeConfig?.composeYaml || !composeConfig.composeService)) {
     throw new HttpError(400, `Environment ${label} requires docker-compose.yaml content and an ingress service`);
+  }
+  if (runtimeKind === 'docker-compose' && !input.appPort && detectedComposePorts.length > 1 && !existingAppPort) {
+    throw new HttpError(
+      400,
+      `Environment ${label} exposes multiple ingress ports (${detectedComposePorts.join(', ')}). Set APP_PORT explicitly`,
+    );
   }
   if (runtimeKind === 'docker-compose' && !appPort) {
     throw new HttpError(400, `Environment ${label} requires APP_PORT or an inferable ingress port in docker-compose.yaml`);

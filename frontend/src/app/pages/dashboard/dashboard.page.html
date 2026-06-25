@@ -171,7 +171,7 @@
             <label>
               {{ createServiceForm.get('runtimeKind')?.value === 'docker-compose' ? 'APP_PORT override (optional)' : 'APP_PORT on the ingress service' }}
               <span class="field-hint" *ngIf="createServiceForm.get('runtimeKind')?.value === 'docker-compose'">
-                Optional when it can be inferred from the compose service `ports` or `expose`.
+                Optional when exactly one port can be inferred from the compose service `ports` or `expose`. If multiple ports are present, set it explicitly.
               </span>
               <input
                 type="number"
@@ -426,7 +426,7 @@
                       <label>
                         {{ envForms.get(env.id)?.get('runtimeKind')?.value === 'docker-compose' ? 'APP_PORT override (optional)' : 'APP_PORT (ingress target)' }}
                         <span class="field-hint" *ngIf="envForms.get(env.id)?.get('runtimeKind')?.value === 'docker-compose'">
-                          Optional when it can be inferred from the compose service `ports` or `expose`.
+                          Optional when exactly one port can be inferred from the compose service `ports` or `expose`. If multiple ports are present, set it explicitly.
                         </span>
                         <input
                           type="number"
