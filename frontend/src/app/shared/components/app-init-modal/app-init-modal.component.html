@@ -6,7 +6,7 @@
   [draggable]="false"
   [resizable]="false"
   [style]="{ width: dialogWidth }"
-  [contentStyle]="{ overflow: 'hidden' }"
+  [contentStyle]="{ overflow: 'auto', 'max-height': 'calc(100vh - 10rem)' }"
   (visibleChange)="!$event && close()"
 >
   <ng-template #header>
