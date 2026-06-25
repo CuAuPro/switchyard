@@ -412,7 +412,7 @@
                           >
                             <label class="select-field">
                               Runtime
-                              <select formControlName="runtimeKind" disabled>
+                              <select formControlName="runtimeKind" [disabled]="true">
                                 <option value="docker">Docker container</option>
                                 <option value="docker-compose">Docker Compose project</option>
                               </select>
