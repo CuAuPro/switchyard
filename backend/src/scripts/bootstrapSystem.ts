@@ -20,7 +20,7 @@ const runCommand = async (command: string, args: string[]) =>
     const child = spawn(command, args, {
       cwd: process.cwd(),
       stdio: 'inherit',
-      shell: false,
+      shell: process.platform === 'win32',
     });
 
     child.on('error', reject);

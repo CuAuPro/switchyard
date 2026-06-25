@@ -84,6 +84,7 @@ This script installs dependencies, uses the single root `.env`, temporarily over
 For host-local backend development with the single root `.env`, these are the important values:
 
 ```env
+DATABASE_URL=file:./switchyard.db
 CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200
 CADDY_ADMIN_URL=http://localhost:2019
 ROUTER_TARGET_HOST=http://localhost

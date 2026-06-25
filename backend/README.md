@@ -59,6 +59,7 @@ pnpm run dev
 ```
 
 For direct host-local backend runs, root `.env` should use:
+- `DATABASE_URL=file:./switchyard.db`
 - `CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200`
 - `CADDY_ADMIN_URL=http://localhost:2019`
 - `ROUTER_TARGET_HOST=http://localhost`

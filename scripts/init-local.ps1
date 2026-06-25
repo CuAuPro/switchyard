@@ -56,6 +56,7 @@ try {
   $env:CONSOLE_TARGET_ORIGIN = if ($env:CONSOLE_TARGET_ORIGIN_LOCAL) { $env:CONSOLE_TARGET_ORIGIN_LOCAL } else { "http://host.docker.internal:4200" }
   $env:CADDY_ADMIN_URL = if ($env:CADDY_ADMIN_URL_LOCAL) { $env:CADDY_ADMIN_URL_LOCAL } else { "http://localhost:2019" }
   $env:ROUTER_TARGET_HOST = if ($env:ROUTER_TARGET_HOST_LOCAL) { $env:ROUTER_TARGET_HOST_LOCAL } else { "http://localhost" }
+  $env:DATABASE_URL = if ($env:DATABASE_URL_LOCAL) { $env:DATABASE_URL_LOCAL } else { "file:./switchyard.db" }
   $env:HEALTH_USE_CONTAINER_TARGETS = "false"
 
   $networkName = if ($env:DOCKER_NETWORK) { $env:DOCKER_NETWORK } else { "switchyard-net" }

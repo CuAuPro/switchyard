@@ -46,6 +46,7 @@ approve_builds_if_interactive
 export CONSOLE_TARGET_ORIGIN="${CONSOLE_TARGET_ORIGIN_LOCAL:-http://host.docker.internal:4200}"
 export CADDY_ADMIN_URL="${CADDY_ADMIN_URL_LOCAL:-http://localhost:2019}"
 export ROUTER_TARGET_HOST="${ROUTER_TARGET_HOST_LOCAL:-http://localhost}"
+export DATABASE_URL="${DATABASE_URL_LOCAL:-file:./switchyard.db}"
 export HEALTH_USE_CONTAINER_TARGETS=false
 
 NETWORK_NAME="${DOCKER_NETWORK:-switchyard-net}"
