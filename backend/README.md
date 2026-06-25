@@ -37,7 +37,7 @@ Use `.env.example` as the base shared template. Change the same root `.env` valu
 | `CADDY_ADMIN_URL` | Yes | `http://caddy:2019` | Caddy admin API endpoint used when pushing generated router configs. |
 | `CADDY_TLS_CERT_FILE` | No | empty | Absolute path to custom TLS certificate file for generated HTTPS routes (requires key file too). |
 | `CADDY_TLS_KEY_FILE` | No | empty | Absolute path to custom TLS private key file for generated HTTPS routes (requires cert file too). |
-| `ROUTER_DOMAIN` | Yes | `switchyard.localhost` | Base domain for service and console hosts. |
+| `ROUTER_DOMAIN` | Yes | `localhost` | Base domain for service and console hosts. |
 | `ROUTER_CONSOLE_SUBDOMAIN` | Yes | `console` | Console subdomain prefix. Produces `console.<ROUTER_DOMAIN>`. |
 | `CONSOLE_TARGET_ORIGIN` | Yes | `http://switchyard:4201` | Upstream target for console UI traffic inside generated Caddy config. In production compose this points back to the combined Switchyard container, which serves the built frontend. |
 | `ROUTER_TARGET_HOST` | Yes | `http://localhost` | Host fallback for host-port targets (when container DNS is unavailable). |

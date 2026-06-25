@@ -16,11 +16,11 @@ It combines:
 - Streams runtime updates to the UI over WebSockets.
 
 ## Routing Model
-For a service named `sample-api` and domain `switchyard.localhost`:
-- `sample-api.switchyard.localhost` -> active slot
-- `slot-a-sample-api.switchyard.localhost` -> Slot A
-- `slot-b-sample-api.switchyard.localhost` -> Slot B
-- `staging-sample-api.switchyard.localhost` -> non-active slot
+For a service named `sample-api` and domain `localhost`:
+- `sample-api.localhost` -> active slot
+- `slot-a-sample-api.localhost` -> Slot A
+- `slot-b-sample-api.localhost` -> Slot B
+- `staging-sample-api.localhost` -> non-active slot
 
 ## Quick Start (Prebuilt Images)
 Use this path when you want to run Switchyard without local Node builds. Production compose runs a single `switchyard` application container plus Caddy.
@@ -63,7 +63,7 @@ docker compose up -d
 ```
 
 5. Open console.
-- Production compose default: `http://console.switchyard.localhost:9000`
+- Production compose default: `http://console.localhost:9000`
 - Complete the first-run setup screen to create the initial admin account.
 
 ## Local Development

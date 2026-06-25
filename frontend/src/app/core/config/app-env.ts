@@ -21,5 +21,5 @@ export const appEnv = {
   wsBaseUrl: `${wsBase}/ws`,
   routerDomain:
     configuredRouterDomain?.replace(/^\./, '') ||
-    (isLocalNgServe ? 'switchyard.localhost' : hostname.startsWith('console.') ? hostname.slice('console.'.length) : hostname),
+    (isLocalNgServe ? 'localhost' : hostname.startsWith('console.') ? hostname.slice('console.'.length) : hostname),
 };

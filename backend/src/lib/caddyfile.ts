@@ -6,7 +6,7 @@ import { parseEnvironmentMetadata } from './environmentMetadata.js';
 import { prisma } from './prisma.js';
 
 const sanitizeHost = (name: string) => name.toLowerCase().replace(/[^a-z0-9-]/g, '-');
-const ensureDomain = (value: string) => value.replace(/^\./, '') || 'switchyard.localhost';
+const ensureDomain = (value: string) => value.replace(/^\./, '') || 'localhost';
 const SLOT_A_LABEL = 'slot-a';
 const SLOT_B_LABEL = 'slot-b';
 const hasCustomTls = Boolean(env.caddyTlsCertFile && env.caddyTlsKeyFile);

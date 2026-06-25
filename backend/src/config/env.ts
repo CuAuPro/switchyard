@@ -36,7 +36,7 @@ export const env = {
   dockerAutostart: parseBoolean(process.env.DOCKER_AUTOSTART, true),
   dockerNetwork: process.env.DOCKER_NETWORK ?? '',
   routerTargetHost: (process.env.ROUTER_TARGET_HOST ?? 'http://localhost').replace(/\/$/, ''),
-  routerDomain: (process.env.ROUTER_DOMAIN ?? 'switchyard.localhost').replace(/^\./, ''),
+  routerDomain: (process.env.ROUTER_DOMAIN ?? 'localhost').replace(/^\./, ''),
   healthUseContainerTargets,
   portRangeStart: Number(process.env.PORT_RANGE_START ?? 4100),
   portRangeEnd: Number(process.env.PORT_RANGE_END ?? 4700),

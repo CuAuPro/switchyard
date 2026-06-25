@@ -10,7 +10,7 @@ services:
       PORT: 4201
       DATABASE_URL: ${DATABASE_URL:-file:./switchyard.db}
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
-      ROUTER_DOMAIN: ${ROUTER_DOMAIN:-switchyard.localhost}
+      ROUTER_DOMAIN: ${ROUTER_DOMAIN:-localhost}
       ROUTER_CONSOLE_SUBDOMAIN: ${ROUTER_CONSOLE_SUBDOMAIN:-console}
       CONSOLE_TARGET_ORIGIN: ${CONSOLE_TARGET_ORIGIN:-http://switchyard:4201}
       CADDY_ADMIN_URL: ${CADDY_ADMIN_URL:-http://caddy:2019}
