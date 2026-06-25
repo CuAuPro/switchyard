@@ -37,13 +37,11 @@ The frontend can run with zero extra config in most setups. These are the runtim
 | Variable / Source | Required | Default Behavior | Description |
 | --- | --- | --- | --- |
 | Browser location (`window.location`) | Yes | used automatically | Determines whether app uses local-dev direct backend (`:4201`) or same-origin API routing. |
-| `SWITCHYARD_API_BASE` (container env) | No | empty | Compose-level override for API base if your runtime injects it into the page bootstrap config. |
-| `SWITCHYARD_WS_BASE` (container env) | No | empty | Compose-level override for WebSocket base if your runtime injects it into bootstrap config. |
 | `window.__SWITCHYARD_API_BASE__` | No | unset | Explicit browser global override for API base URL. |
 | `window.__SWITCHYARD_WS_BASE__` | No | unset | Explicit browser global override for WebSocket base URL. |
 
 Notes:
-- In Docker/Caddy mode, keep overrides empty and use same-origin routing through Caddy.
+- In Docker/Caddy mode, use same-origin routing through Caddy.
 - In pure local Angular dev (`pnpm start`), the app auto-targets `http://localhost:4201` and `ws://localhost:4201/ws`.
 - If you host frontend behind a different gateway, set API/WS overrides to that gateway origin.
 
