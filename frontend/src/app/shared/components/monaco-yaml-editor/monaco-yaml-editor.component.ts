@@ -31,7 +31,12 @@ function getMonacoRequire(): MonacoLoader | undefined {
     return undefined;
   }
 
-  return candidate as MonacoLoader;
+  const amdCandidate = candidate as { config?: unknown };
+  if (typeof amdCandidate.config !== 'function') {
+    return undefined;
+  }
+
+  return candidate as unknown as MonacoLoader;
 }
 
 function ensureMonacoCss() {
