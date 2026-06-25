@@ -58,6 +58,19 @@ ${hasCustomTls ? '' : '  auto_https off\n'}
 `;
 };
 
+const resolvePublicServiceSlug = (
+  serviceName: string,
+  environments: Array<{ metadata: Prisma.JsonValue | null }>,
+) => {
+  for (const environment of environments) {
+    const meta = parseEnvironmentMetadata(environment.metadata);
+    if (meta.runtimeKind === 'docker-compose' && meta.composeService) {
+      return sanitizeHost(meta.composeService);
+    }
+  }
+  return sanitizeHost(serviceName);
+};
+
 export const buildCaddyfileContents = async () => {
   const services = await prisma.service.findMany({ include: { environments: true } });
   const blocks: string[] = [];
@@ -65,8 +78,7 @@ export const buildCaddyfileContents = async () => {
   const consoleSubdomain = env.consoleSubdomain ? sanitizeHost(env.consoleSubdomain.replace(/^https?:\/\//i, '')) : '';
   const consoleTarget = env.consoleTargetOrigin;
 
-  const buildHostname = (serviceName: string, prefix?: string) => {
-    const serviceSlug = sanitizeHost(serviceName);
+  const buildHostname = (serviceSlug: string, prefix?: string) => {
     if (prefix) {
       return `${prefix}-${serviceSlug}.${routerDomain}`;
     }
@@ -79,24 +91,30 @@ export const buildCaddyfileContents = async () => {
     const activeTargets = service.environments.filter((env) => env.isActive);
     const liveTarget = activeTargets[0] ?? slotB ?? slotA;
     const standbyTarget = service.environments.find((env) => !env.isActive) ?? (liveTarget?.id === slotA?.id ? slotB : slotA);
+    const publicServiceSlug = resolvePublicServiceSlug(service.name, [
+      ...(liveTarget ? [liveTarget] : []),
+      ...(slotA ? [slotA] : []),
+      ...(slotB ? [slotB] : []),
+      ...(standbyTarget ? [standbyTarget] : []),
+    ]);
 
     if (slotA) {
-      const slotAHost = buildHostname(service.name, SLOT_A_LABEL);
+      const slotAHost = buildHostname(publicServiceSlug, SLOT_A_LABEL);
       blocks.push(buildHostBlock(slotAHost, slotA));
     }
 
     if (slotB) {
-      const slotBHost = buildHostname(service.name, SLOT_B_LABEL);
+      const slotBHost = buildHostname(publicServiceSlug, SLOT_B_LABEL);
       blocks.push(buildHostBlock(slotBHost, slotB));
     }
 
     if (liveTarget) {
-      const liveHost = buildHostname(service.name);
+      const liveHost = buildHostname(publicServiceSlug);
       blocks.push(buildHostBlock(liveHost, liveTarget));
     }
 
     if (standbyTarget) {
-      const stagingHost = buildHostname(service.name, 'staging');
+      const stagingHost = buildHostname(publicServiceSlug, 'staging');
       blocks.push(buildHostBlock(stagingHost, standbyTarget));
     }
   }

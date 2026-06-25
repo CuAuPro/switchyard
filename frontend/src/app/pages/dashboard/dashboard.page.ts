@@ -612,7 +612,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
 
   routeHost(service: Service, env: ServiceEnvironment) {
     const domain = this.routerDomain();
-    const serviceName = this.slugify(service.name);
+    const serviceName = this.publicServiceSlug(service);
     if (env.isActive) {
       return `${serviceName}.${domain}`;
     }
@@ -653,6 +653,13 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     const port = this.routerPort();
     const portSuffix = port ? `:${port}` : '';
     return `${this.routeHost(service, env)}${portSuffix}`;
+  }
+
+  private publicServiceSlug(service: Service) {
+    const composeEnvironment = service.environments.find(
+      (environment) => environment.runtimeKind === 'docker-compose' && environment.composeService,
+    );
+    return this.slugify(composeEnvironment?.composeService ?? service.name);
   }
 
   toggleActivity(serviceId: string) {
