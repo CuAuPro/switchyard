@@ -48,6 +48,11 @@
   gap: 0.55rem;
 }
 
+.health-mode-stack {
+  display: grid;
+  gap: 0.75rem;
+}
+
 .env-vars-field {
   min-width: 0;
 }
@@ -56,6 +61,12 @@
   width: 100%;
   min-height: min(20rem, 45vh);
   resize: vertical;
+}
+
+.hint {
+  margin: -0.1rem 0 0;
+  font-size: 0.86rem;
+  color: #64748b;
 }
 
 :host ::ng-deep p-floatlabel,

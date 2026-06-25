@@ -19,7 +19,7 @@ import { Tooltip } from 'primeng/tooltip';
 import { Subscription } from 'rxjs';
 import { MenuItem } from 'primeng/api';
 
-import { Service, ServiceEnvironment, EnvironmentStatus, ServiceActivity, RuntimeKind } from '../../core/models/service.model';
+import { Service, ServiceEnvironment, EnvironmentStatus, ServiceActivity, RuntimeKind, HealthCheckMode } from '../../core/models/service.model';
 import { ApiService, UpdateServicePayload, CreateServicePayload, SystemStatsPayload } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { RealtimeService } from '../../core/services/realtime.service';
@@ -120,6 +120,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       name: ['', [Validators.required, Validators.minLength(2), Validators.pattern(DashboardPageComponent.SERVICE_NAME_PATTERN)]],
       description: [''],
       repositoryUrl: [''],
+      healthCheckMode: ['container' as HealthCheckMode],
       registryHost: [''],
       registryUsername: [''],
       registryPassword: [''],
@@ -130,6 +131,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       healthEndpoint: [''],
       envVarsText: [''],
     });
+    this.syncHealthEndpointControl(this.createServiceForm);
   }
 
   ngOnInit() {
@@ -206,6 +208,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       composeProjectName,
       appPort,
       healthEndpoint,
+      healthCheckMode,
       envVarsText,
     } =
       this.createServiceForm.getRawValue();
@@ -224,6 +227,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     const payload: CreateServicePayload = {
       name: normalizedName,
       description: description?.trim() || undefined,
+      healthCheckMode: this.normalizeHealthCheckMode(healthCheckMode, healthEndpoint),
       environments: [
         {
           label: 'slot-a',
@@ -277,6 +281,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
             name: '',
             description: '',
             repositoryUrl: '',
+            healthCheckMode: 'container',
             registryHost: '',
             registryUsername: '',
             registryPassword: '',
@@ -287,6 +292,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
             healthEndpoint: '',
             envVarsText: '',
           });
+          this.syncHealthEndpointControl(this.createServiceForm);
           this.createAdvancedOpen.set(false);
           this.createMetaOpen.set(false);
           this.createRegistryOpen.set(false);
@@ -312,6 +318,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     if (raw.repositoryUrl?.trim()) {
       payload.repositoryUrl = raw.repositoryUrl.trim();
     }
+    payload.healthCheckMode = this.normalizeHealthCheckMode(raw.healthCheckMode, raw.healthEndpoint);
     if (raw.healthEndpoint?.trim()) {
       payload.healthEndpoint = raw.healthEndpoint.trim();
     }
@@ -842,6 +849,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         this.fb.nonNullable.group({
           description: [''],
           repositoryUrl: [''],
+          healthCheckMode: ['container' as HealthCheckMode],
           healthEndpoint: [''],
           registryHost: [''],
           registryUsername: [''],
@@ -853,6 +861,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       {
         description: service.description ?? '',
         repositoryUrl: service.repositoryUrl ?? '',
+        healthCheckMode: this.normalizeHealthCheckMode(service.healthCheckMode, service.healthEndpoint),
         healthEndpoint: service.healthEndpoint ?? '',
         registryHost: service.registryHost ?? '',
         registryUsername: service.registryUsername ?? '',
@@ -860,6 +869,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       },
       { emitEvent: false },
     );
+    this.syncHealthEndpointControl(this.serviceForms.get(service.id)!);
   }
 
   private ensureEnvForm(env: ServiceEnvironment) {
@@ -912,6 +922,16 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
 
   onCreateComposeIdentityChange() {
     this.syncComposeRecordName();
+  }
+
+  onCreateHealthCheckModeChange() {
+    this.syncHealthEndpointControl(this.createServiceForm);
+  }
+
+  onServiceHealthCheckModeChange(serviceId: string) {
+    const form = this.serviceForms.get(serviceId);
+    if (!form) return;
+    this.syncHealthEndpointControl(form);
   }
 
   onEnvRuntimeChange(environmentId: string, serviceName: string) {
@@ -1115,6 +1135,28 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     if (raw === null || raw === undefined || raw === '') return undefined;
     const parsed = Number(raw);
     return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+  }
+
+  private normalizeHealthCheckMode(raw: unknown, healthEndpoint?: string | null): HealthCheckMode {
+    if (raw === 'endpoint' || raw === 'container' || raw === 'disabled') {
+      return raw;
+    }
+    return typeof healthEndpoint === 'string' && healthEndpoint.trim().length > 0 ? 'endpoint' : 'container';
+  }
+
+  private syncHealthEndpointControl(form: FormGroup) {
+    const endpointControl = form.get('healthEndpoint');
+    if (!endpointControl) return;
+    const mode = this.normalizeHealthCheckMode(form.get('healthCheckMode')?.value, endpointControl.value);
+    if (mode === 'endpoint') {
+      endpointControl.setValidators([Validators.required]);
+      endpointControl.enable({ emitEvent: false });
+      endpointControl.updateValueAndValidity({ emitEvent: false });
+      return;
+    }
+    endpointControl.clearValidators();
+    endpointControl.disable({ emitEvent: false });
+    endpointControl.updateValueAndValidity({ emitEvent: false });
   }
 
   private initialAppPortValue(runtimeKind?: RuntimeKind, appPort?: number | null) {

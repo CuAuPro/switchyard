@@ -81,10 +81,29 @@
 
     <p-fieldset legend="Advanced" [toggleable]="true" [collapsed]="sectionsCollapsed">
       <div class="fieldset-grid">
-        <p-floatlabel variant="on" class="field-span-full">
-          <input pInputText inputId="health-endpoint" formControlName="healthEndpoint" />
-          <label for="health-endpoint">Health endpoint</label>
-        </p-floatlabel>
+        <div class="health-mode-stack field-span-full">
+          <span class="field-label">Health check mode</span>
+          <p-selectbutton
+            formControlName="healthCheckMode"
+            [options]="healthModeOptions"
+            optionLabel="label"
+            optionValue="value"
+            (onChange)="healthModeChanged.emit()"
+          />
+
+          <p-floatlabel variant="on" class="field-span-full">
+            <input pInputText inputId="health-endpoint" formControlName="healthEndpoint" [readonly]="!isEndpointHealthMode" />
+            <label for="health-endpoint">Health endpoint</label>
+          </p-floatlabel>
+
+          @if (isEndpointHealthMode) {
+            <p class="hint">Examples: `/health`, `/healthz`, `/ready`, or a full `https://...` URL.</p>
+          } @else if (form.get('healthCheckMode')?.value === 'container') {
+            <p class="hint">Container mode checks Docker health status internally and falls back to runtime state when no healthcheck is defined.</p>
+          } @else {
+            <p class="hint">Disabled mode skips automated health checks and failover decisions.</p>
+          }
+        </div>
 
         <p-floatlabel variant="on" class="field-span-full env-vars-field">
           <textarea pTextarea inputId="extra-env" formControlName="envVarsText" rows="12" class="env-vars-textarea"></textarea>

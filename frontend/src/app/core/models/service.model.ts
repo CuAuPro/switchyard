@@ -2,6 +2,7 @@ export type EnvironmentStatus = 'unknown' | 'healthy' | 'degraded' | 'unhealthy'
 export type ContainerState = 'running' | 'stopped';
 export type UserRole = 'viewer' | 'operator' | 'admin';
 export type RuntimeKind = 'docker' | 'docker-compose';
+export type HealthCheckMode = 'endpoint' | 'container' | 'disabled';
 
 export interface ServiceEnvironment {
   id: string;
@@ -55,6 +56,7 @@ export interface Service {
   name: string;
   description?: string | null;
   repositoryUrl?: string | null;
+  healthCheckMode?: HealthCheckMode | null;
   healthEndpoint?: string | null;
   registryHost?: string | null;
   registryUsername?: string | null;

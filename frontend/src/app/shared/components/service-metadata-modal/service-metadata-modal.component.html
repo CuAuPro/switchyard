@@ -37,10 +37,29 @@
           <label for="repository-url">Repository URL</label>
         </p-floatlabel>
 
-        <p-floatlabel variant="on" class="field-span-full">
-          <input pInputText inputId="health-endpoint" formControlName="healthEndpoint" />
-          <label for="health-endpoint">Health endpoint</label>
-        </p-floatlabel>
+        <div class="health-mode-stack field-span-full">
+          <span class="field-label">Health check mode</span>
+          <p-selectbutton
+            formControlName="healthCheckMode"
+            [options]="healthModeOptions"
+            optionLabel="label"
+            optionValue="value"
+            (onChange)="healthModeChanged.emit()"
+          />
+
+          <p-floatlabel variant="on" class="field-span-full">
+            <input pInputText inputId="health-endpoint" formControlName="healthEndpoint" [readonly]="!isEndpointHealthMode" />
+            <label for="health-endpoint">Health endpoint</label>
+          </p-floatlabel>
+
+          @if (isEndpointHealthMode) {
+            <p class="hint">Examples: `/health`, `/healthz`, `/ready`, or a full `https://...` URL.</p>
+          } @else if (form.get('healthCheckMode')?.value === 'container') {
+            <p class="hint">Container mode uses Docker health inspection without an HTTP endpoint.</p>
+          } @else {
+            <p class="hint">Disabled mode leaves service health unmonitored.</p>
+          }
+        </div>
       </div>
     </p-fieldset>
 

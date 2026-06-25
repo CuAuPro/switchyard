@@ -519,6 +519,7 @@
                 [saving]="detailsSaving()"
                 [canEdit]="canEditService(service)"
                 (closed)="closeMetadataModal()"
+                (healthModeChanged)="onServiceHealthCheckModeChange(service.id)"
                 (submitted)="saveServiceDetails(service)"
               />
             }
@@ -538,5 +539,6 @@
     (runtimeChanged)="onCreateRuntimeChange()"
     (nameChanged)="onCreateNameInput()"
     (composeIdentityChanged)="onCreateComposeIdentityChange()"
+    (healthModeChanged)="onCreateHealthCheckModeChange()"
   />
 </div>

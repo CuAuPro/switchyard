@@ -10,7 +10,7 @@ import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
 import { Textarea } from 'primeng/textarea';
 
-import { RuntimeKind } from '../../../core/models/service.model';
+import { HealthCheckMode, RuntimeKind } from '../../../core/models/service.model';
 import { MonacoYamlEditorComponent } from '../monaco-yaml-editor/monaco-yaml-editor.component';
 
 @Component({
@@ -43,10 +43,16 @@ export class AppInitModalComponent {
   @Output() runtimeChanged = new EventEmitter<void>();
   @Output() nameChanged = new EventEmitter<void>();
   @Output() composeIdentityChanged = new EventEmitter<void>();
+  @Output() healthModeChanged = new EventEmitter<void>();
 
   readonly runtimeOptions = [
     { label: 'Docker container', value: 'docker' as RuntimeKind },
     { label: 'Docker Compose', value: 'docker-compose' as RuntimeKind },
+  ];
+  readonly healthModeOptions = [
+    { label: 'Endpoint', value: 'endpoint' as HealthCheckMode },
+    { label: 'Container', value: 'container' as HealthCheckMode },
+    { label: 'Disabled', value: 'disabled' as HealthCheckMode },
   ];
 
   get title() {
@@ -59,6 +65,10 @@ export class AppInitModalComponent {
 
   get showDockerFields() {
     return !this.isCompose;
+  }
+
+  get isEndpointHealthMode() {
+    return this.form.get('healthCheckMode')?.value === 'endpoint';
   }
 
   get dialogWidth() {
