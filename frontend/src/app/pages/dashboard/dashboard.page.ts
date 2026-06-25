@@ -783,17 +783,19 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
   onCreateNameInput() {
     const nameControl = this.createServiceForm.get('name');
     if (!nameControl) return;
-    const normalized = this.normalizeServiceName(String(nameControl.value ?? ''));
+    const previousValue = String(nameControl.value ?? '');
+    const normalized = this.normalizeServiceName(previousValue);
     if (normalized !== nameControl.value) {
       nameControl.patchValue(normalized, { emitEvent: false });
     }
+    this.syncComposeExample(this.createServiceForm, previousValue);
   }
 
-  onEnvRuntimeChange(environmentId: string) {
+  onEnvRuntimeChange(environmentId: string, serviceName: string) {
     const form = this.envForms.get(environmentId);
     if (!form) return;
     this.syncRuntimePortValue(form, form.get('runtimeKind')?.value as RuntimeKind);
-    this.syncComposeExample(form);
+    this.syncComposeExample(form, undefined, serviceName);
   }
 
   private parseEnvVarsText(raw: string): Record<string, string> | undefined {
@@ -1014,7 +1016,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     }
   }
 
-  private syncComposeExample(form: FormGroup) {
+  private syncComposeExample(form: FormGroup, previousServiceName?: string, explicitServiceName?: string) {
     const runtimeKind = form.get('runtimeKind')?.value as RuntimeKind | undefined;
     if (runtimeKind !== 'docker-compose') return;
     const composeYamlControl = form.get('composeYaml');
@@ -1022,22 +1024,31 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     const dockerImageControl = form.get('dockerImage');
     if (!composeYamlControl || !composeServiceControl) return;
 
+    const rawServiceName =
+      explicitServiceName ??
+      String(form.get('name')?.value ?? '');
+    const serviceName = this.normalizeServiceName(rawServiceName) || DashboardPageComponent.SAMPLE_COMPOSE_SERVICE;
     const composeYaml = String(composeYamlControl.value ?? '').trim();
     const composeService = String(composeServiceControl.value ?? '').trim();
     const image = String(dockerImageControl?.value ?? '').trim() || DashboardPageComponent.SAMPLE_IMAGE;
+    const previousNormalizedName = this.normalizeServiceName(previousServiceName ?? '');
+    const previousSampleName = previousNormalizedName || DashboardPageComponent.SAMPLE_COMPOSE_SERVICE;
+    const currentSampleYaml = this.buildSampleComposeYaml(image, composeService || previousSampleName);
+    const previousSampleYaml = this.buildSampleComposeYaml(image, previousSampleName);
 
-    if (!composeService) {
-      composeServiceControl.patchValue(DashboardPageComponent.SAMPLE_COMPOSE_SERVICE, { emitEvent: false });
+    if (!composeService || composeService === previousSampleName) {
+      composeServiceControl.patchValue(serviceName, { emitEvent: false });
     }
-    if (!composeYaml) {
-      composeYamlControl.patchValue(this.buildSampleComposeYaml(image), { emitEvent: false });
+
+    if (!composeYaml || composeYaml === previousSampleYaml || composeYaml === currentSampleYaml) {
+      composeYamlControl.patchValue(this.buildSampleComposeYaml(image, serviceName), { emitEvent: false });
     }
   }
 
-  private buildSampleComposeYaml(image: string) {
+  private buildSampleComposeYaml(image: string, serviceName: string) {
     return [
       'services:',
-      `  ${DashboardPageComponent.SAMPLE_COMPOSE_SERVICE}:`,
+      `  ${serviceName}:`,
       `    image: ${image}`,
       '    expose:',
       '      - "4000"',

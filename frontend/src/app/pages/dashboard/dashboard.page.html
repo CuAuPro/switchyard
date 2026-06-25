@@ -386,7 +386,7 @@
                         <select
                           formControlName="runtimeKind"
                           [disabled]="!canEdit(env) || !isOperator()"
-                          (change)="onEnvRuntimeChange(env.id)"
+                          (change)="onEnvRuntimeChange(env.id, service.name)"
                         >
                           <option value="docker">Docker container</option>
                           <option value="docker-compose">Docker Compose project</option>
