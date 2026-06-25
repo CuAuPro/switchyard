@@ -1,0 +1,17 @@
+.setup-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1500;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.85rem 1rem;
+  background: linear-gradient(90deg, #45200c, #7c2d12);
+  color: #ffedd5;
+  border-bottom: 1px solid rgba(251, 146, 60, 0.45);
+  font-size: 0.92rem;
+
+  strong {
+    color: #fff7ed;
+  }
+}

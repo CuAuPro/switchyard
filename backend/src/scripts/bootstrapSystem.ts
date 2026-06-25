@@ -46,6 +46,19 @@ const synchronizeRouter = async () => {
     return;
   }
 
+  const adminBaseUrl = env.caddyAdminUrl.replace(/\/$/, '');
+  try {
+    const response = await fetch(`${adminBaseUrl}/config/`, { method: 'GET' });
+    if (!response.ok) {
+      console.warn(`[BOOTSTRAP] Skipping router sync because Caddy admin health check returned ${response.status}`);
+      return;
+    }
+  } catch (error) {
+    console.warn(`[BOOTSTRAP] Skipping router sync because Caddy admin is unreachable at ${adminBaseUrl}`);
+    console.warn(error);
+    return;
+  }
+
   try {
     await regenerateCaddyfile();
     console.log('[BOOTSTRAP] Router synchronized');

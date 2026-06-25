@@ -255,6 +255,18 @@
   }
 }
 
+.inline-hint {
+  margin: -0.1rem 0 0.1rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: rgba(191, 219, 254, 0.88);
+
+  code {
+    display: inline-block;
+    margin: 0 0.1rem;
+  }
+}
+
 .service-card {
   background: rgba(2, 6, 23, 0.9);
   border-radius: 1.25rem;

@@ -1,2 +1,8 @@
+@if (setup.initialized() === false) {
+  <div class="setup-banner">
+    <strong>First-run setup required.</strong>
+    Create the initial admin account to unlock the dashboard.
+  </div>
+}
 <router-outlet />
 <app-snackbar-container />

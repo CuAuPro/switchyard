@@ -157,6 +157,12 @@
                 <option value="docker-compose">Docker Compose project</option>
               </select>
             </label>
+            @if (createServiceForm.get('runtimeKind')?.value === 'docker-compose') {
+              <p class="inline-hint">
+                Compose mode requires the Docker Compose v2 plugin on the host and a shared
+                <code>DOCKER_NETWORK</code> so Switchyard can forward subdomains to the ingress service.
+              </p>
+            }
             @if (createServiceForm.get('runtimeKind')?.value === 'docker') {
               <label>
                 Docker image
@@ -364,6 +370,12 @@
                           <option value="docker-compose">Docker Compose project</option>
                         </select>
                       </label>
+                      @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker-compose') {
+                        <p class="inline-hint">
+                          Switchyard will start the compose project and route traffic to the selected ingress service on
+                          the shared Docker network.
+                        </p>
+                      }
                       @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker') {
                         <label>
                           Docker image

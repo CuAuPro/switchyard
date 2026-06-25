@@ -15,7 +15,7 @@ import { SnackbarContainerComponent } from './shared/components/snackbar-contain
 export class AppComponent implements OnInit {
   constructor(
     private auth: AuthService,
-    private setup: SetupService,
+    public setup: SetupService,
   ) {}
 
   ngOnInit() {
