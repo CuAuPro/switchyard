@@ -23,10 +23,10 @@ Then set custom TLS cert paths in `caddy/Caddyfile` if needed.
 
 Once it finishes (intended for local development), start the whole stack:
 ```powershell
-docker compose up --build
+docker compose up -d caddy
 ```
 
-Then open the console and complete the first-run setup screen to create the initial admin account.
+Then run the backend and frontend locally, open the console, and complete the first-run setup screen to create the initial admin account.
 
 For production-style compose with prebuilt images, use the root `scripts/init.sh` or `scripts/init.ps1` instead. Those scripts bootstrap the combined `switchyard` container before `docker compose up -d`.
 

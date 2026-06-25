@@ -80,8 +80,8 @@ if ! has_better_sqlite3_native; then
 fi
 
 if command -v docker >/dev/null 2>&1; then
-  echo "Starting caddy service from docker-compose.dev.yml"
-  docker compose -f "$ROOT/docker-compose.dev.yml" up -d caddy
+  echo "Starting caddy service from docker-compose.yml"
+  docker compose -f "$ROOT/docker-compose.yml" up -d caddy
 else
   echo "Docker CLI not found; skipping caddy startup"
 fi

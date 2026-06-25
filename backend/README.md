@@ -25,7 +25,7 @@ Switchyard backend is an Express API that manages slot-based deployments, contai
 ## Environment Model
 - Root `.env` is the canonical shared template for Docker Compose and server-style runs.
 - `backend/.env` is only for host-local backend runs outside Docker.
-- `scripts/init-local.sh` creates `backend/.env` automatically when it is missing.
+- `scripts/init-local.sh` creates `backend/.env` automatically when it is missing and starts Caddy from the root `docker-compose.yml`.
 
 ## Environment Variable Reference
 Use `.env.example` as the base shared template, then apply host-local overrides in `backend/.env` only when running the backend directly on your machine.

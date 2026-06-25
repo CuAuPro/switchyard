@@ -949,7 +949,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       return port;
     }
     if ((hostname === 'localhost' || hostname.endsWith('.localhost')) && port === '4200') {
-      return '8080';
+      return '9000';
     }
     return '';
   }

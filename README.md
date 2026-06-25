@@ -64,7 +64,6 @@ docker compose up -d
 
 5. Open console.
 - Production compose default: `http://console.switchyard.localhost:9000`
-- Dev compose default: `http://console.switchyard.localhost:8080`
 - Complete the first-run setup screen to create the initial admin account.
 
 ## Local Development
@@ -74,7 +73,7 @@ For full local development (build/test/edit backend + frontend), use:
 ./scripts/init-local.sh
 ```
 
-This script installs dependencies, creates `backend/.env` with host-local overrides when missing, runs the backend bootstrap step, ensures Docker network setup, starts Caddy (dev compose), and syncs the generated router config through bootstrap.
+This script installs dependencies, creates `backend/.env` with host-local overrides when missing, runs the backend bootstrap step, ensures Docker network setup, starts the shared Caddy service from `docker-compose.yml`, and syncs the generated router config through bootstrap.
 
 For prebuilt production images, run `scripts/init.sh` first; it runs the backend bootstrap step before the stack comes up.
 
@@ -82,9 +81,6 @@ For prebuilt production images, run `scripts/init.sh` first; it runs the backend
 - `docker-compose.yml`
   - Uses one prebuilt `switchyard` image that serves both API and console UI
   - Exposes Caddy on `9000` (HTTP), `443` (HTTPS), `2019` (admin)
-- `docker-compose.dev.yml`
-  - Builds local backend/frontend Dockerfiles separately for development
-  - Exposes Caddy on `8080` (HTTP), `8443` (HTTPS), `2019` (admin)
 
 ## Build and Publish Images
 ```bash
