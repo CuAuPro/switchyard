@@ -395,8 +395,8 @@
                         </div>
                       }
 
-                      <p-floatlabel variant="on" class="field-span-full">
-                        <textarea pTextarea [attr.id]="'env-vars-' + env.id" formControlName="envVarsText" rows="5"></textarea>
+                      <p-floatlabel variant="on" class="field-span-full env-vars-field">
+                        <textarea pTextarea [attr.id]="'env-vars-' + env.id" formControlName="envVarsText" rows="10" class="env-vars-textarea"></textarea>
                         <label [for]="'env-vars-' + env.id">Extra env vars (KEY=VALUE)</label>
                       </p-floatlabel>
                     </form>

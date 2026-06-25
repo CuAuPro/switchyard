@@ -48,6 +48,16 @@
   gap: 0.55rem;
 }
 
+.env-vars-field {
+  min-width: 0;
+}
+
+:host ::ng-deep .env-vars-textarea {
+  width: 100%;
+  min-height: min(20rem, 45vh);
+  resize: vertical;
+}
+
 :host ::ng-deep p-floatlabel,
 :host ::ng-deep p-password,
 :host ::ng-deep .p-password,

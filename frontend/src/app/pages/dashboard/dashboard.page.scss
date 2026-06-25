@@ -393,6 +393,16 @@
   width: 100%;
 }
 
+.env-vars-field {
+  min-width: 0;
+}
+
+:host ::ng-deep .dialog-form .env-vars-textarea {
+  width: 100%;
+  min-height: min(18rem, 42vh);
+  resize: vertical;
+}
+
 .editor-stack {
   display: grid;
   gap: 0.55rem;
