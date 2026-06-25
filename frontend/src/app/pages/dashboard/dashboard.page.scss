@@ -15,12 +15,26 @@
   padding: 1.2rem 1.5rem;
 }
 
+:host ::ng-deep .p-card {
+  overflow: hidden;
+}
+
+:host ::ng-deep .p-card .p-card-header,
+:host ::ng-deep .p-card .p-card-caption,
 :host ::ng-deep .p-card .p-card-body {
   padding: 1.25rem 1.5rem;
 }
 
 :host ::ng-deep .p-card .p-card-caption {
-  padding: 1.25rem 1.5rem 0;
+  padding-bottom: 0;
+}
+
+:host ::ng-deep .p-card .p-card-content {
+  padding: 0;
+}
+
+:host ::ng-deep .p-card .p-card-footer {
+  padding: 0 1.5rem 1.25rem;
 }
 
 .brand {
