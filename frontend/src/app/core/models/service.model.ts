@@ -13,8 +13,7 @@ export interface ServiceEnvironment {
   isActive: boolean;
   lastLatencyMs?: number | null;
   dockerImage?: string | null;
-  composeCommand?: string | null;
-  composeFile?: string | null;
+  composeYaml?: string | null;
   composeService?: string | null;
   composeProjectName?: string | null;
   hostPort: number | null;

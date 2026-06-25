@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import YAML from 'yaml';
 
 import { registry } from '../openapi/registry.js';
 
@@ -18,8 +19,7 @@ const healthEndpointField = z
 const envVarsField = z.record(z.string(), z.string());
 const registryField = z.string().trim().min(1);
 const runtimeKindField = z.enum(['docker', 'docker-compose']);
-const composeFileField = z.string().trim().min(1);
-const composeCommandField = z.string().trim().min(1);
+const composeYamlField = z.string().trim().min(1);
 const composeServiceField = z.string().trim().min(1);
 const composeProjectNameField = z.string().trim().min(1);
 const environmentConfigSchema = z
@@ -27,8 +27,7 @@ const environmentConfigSchema = z
     label: z.string().min(2),
     runtimeKind: runtimeKindField.optional(),
     dockerImage: z.string().min(3).optional(),
-    composeCommand: composeCommandField.optional(),
-    composeFile: composeFileField.optional(),
+    composeYaml: composeYamlField.optional(),
     composeService: composeServiceField.optional(),
     composeProjectName: composeProjectNameField.optional(),
     appPort: z.number().int().min(1).max(65535).optional(),
@@ -48,14 +47,14 @@ const environmentConfigSchema = z
       return;
     }
 
-    if (!env.composeCommand && !env.composeFile) {
+    if (!env.composeYaml) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'composeCommand is required when runtimeKind is docker-compose',
-        path: ['composeCommand'],
+        message: 'composeYaml is required when runtimeKind is docker-compose',
+        path: ['composeYaml'],
       });
     }
-    if (!env.composeCommand && !env.composeService) {
+    if (!env.composeService) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'composeService is required when runtimeKind is docker-compose',
@@ -68,6 +67,34 @@ const environmentConfigSchema = z
         message: 'appPort is required when runtimeKind is docker-compose',
         path: ['appPort'],
       });
+    }
+    if (env.composeYaml) {
+      try {
+        const parsed = YAML.parse(env.composeYaml);
+        const services =
+          parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+            ? (parsed as Record<string, unknown>).services
+            : undefined;
+        if (!services || typeof services !== 'object' || Array.isArray(services)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'docker-compose.yaml must define a top-level services map',
+            path: ['composeYaml'],
+          });
+        } else if (env.composeService && !(env.composeService in (services as Record<string, unknown>))) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `composeService '${env.composeService}' was not found in docker-compose.yaml`,
+            path: ['composeService'],
+          });
+        }
+      } catch (error) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `docker-compose.yaml is invalid: ${error instanceof Error ? error.message : 'parse failed'}`,
+          path: ['composeYaml'],
+        });
+      }
     }
   });
 export const createServiceSchema = registry.register(

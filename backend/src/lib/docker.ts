@@ -24,7 +24,8 @@ export type DockerRunOptions = {
 };
 
 export type DockerComposeOptions = {
-  composeFile: string;
+  composeFile?: string;
+  composeYaml?: string;
   serviceName: string;
   projectName: string;
   containerName: string;
@@ -65,8 +66,37 @@ const resolveComposeFile = async (composeFile: string) => {
   }
 };
 
+const ensureManagedComposeFile = async ({
+  projectName,
+  composeYaml,
+}: {
+  projectName: string;
+  composeYaml: string;
+}) => {
+  const composeRoot = path.resolve(process.cwd(), '.switchyard', 'compose-projects');
+  await mkdir(composeRoot, { recursive: true });
+  const composePath = path.join(composeRoot, `${projectName}.compose.yml`);
+  await writeFile(composePath, composeYaml, 'utf8');
+  return composePath;
+};
+
+const ensureComposeSourceFile = async ({
+  composeFile,
+  composeYaml,
+  projectName,
+}: Pick<DockerComposeOptions, 'composeFile' | 'composeYaml' | 'projectName'>) => {
+  if (composeYaml) {
+    return ensureManagedComposeFile({ projectName, composeYaml });
+  }
+  if (composeFile) {
+    return resolveComposeFile(composeFile);
+  }
+  throw new Error('Compose source is missing. Provide docker-compose.yaml content and retry.');
+};
+
 const ensureComposeOverrideFile = async ({
   composeFile,
+  composeYaml,
   serviceName,
   projectName,
   containerName,
@@ -74,7 +104,7 @@ const ensureComposeOverrideFile = async ({
   env,
   network,
 }: DockerComposeOptions) => {
-  const resolvedComposeFile = await resolveComposeFile(composeFile);
+  const resolvedComposeFile = await ensureComposeSourceFile({ composeFile, composeYaml, projectName });
   const overrideRoot = path.resolve(process.cwd(), '.switchyard', 'compose-overrides');
   await mkdir(overrideRoot, { recursive: true });
   const overridePath = path.join(overrideRoot, `${projectName}.override.yml`);
@@ -190,19 +220,21 @@ export const ensureDockerComposeProject = async (options: DockerComposeOptions) 
   ]);
 };
 
-export const stopDockerComposeProject = async (options: Pick<DockerComposeOptions, 'composeFile' | 'projectName'>) => {
+export const stopDockerComposeProject = async (
+  options: Pick<DockerComposeOptions, 'composeFile' | 'composeYaml' | 'projectName'>,
+) => {
   await ensureComposePluginInstalled();
-  const resolvedComposeFile = await resolveComposeFile(options.composeFile);
+  const resolvedComposeFile = await ensureComposeSourceFile(options);
   await execFileAsync('docker', ['compose', '-f', resolvedComposeFile, '-p', options.projectName, 'stop']).catch(
     () => undefined,
   );
 };
 
 export const removeDockerComposeProject = async (
-  options: Pick<DockerComposeOptions, 'composeFile' | 'projectName'>,
+  options: Pick<DockerComposeOptions, 'composeFile' | 'composeYaml' | 'projectName'>,
 ) => {
   await ensureComposePluginInstalled();
-  const resolvedComposeFile = await resolveComposeFile(options.composeFile);
+  const resolvedComposeFile = await ensureComposeSourceFile(options);
   await execFileAsync('docker', ['compose', '-f', resolvedComposeFile, '-p', options.projectName, 'down']).catch(
     () => undefined,
   );

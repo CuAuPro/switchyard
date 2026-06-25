@@ -1,4 +1,5 @@
 import prismaPkg from '@prisma/client';
+import YAML from 'yaml';
 import type {
   ActivityEvent,
   Deployment as DeploymentModel,
@@ -42,8 +43,7 @@ type ServiceInput = {
     label: string;
     runtimeKind?: RuntimeKind;
     dockerImage?: string;
-    composeCommand?: string;
-    composeFile?: string;
+    composeYaml?: string;
     composeService?: string;
     composeProjectName?: string;
     appPort?: number;
@@ -72,8 +72,7 @@ type EnvironmentUpdateInput = {
   label: string;
   runtimeKind?: RuntimeKind;
   dockerImage?: string;
-  composeCommand?: string;
-  composeFile?: string;
+  composeYaml?: string;
   composeService?: string;
   composeProjectName?: string;
   appPort?: number;
@@ -171,116 +170,6 @@ const buildContainerName = (serviceName: string, label: string) =>
 const buildComposeProjectName = (serviceName: string, label: string) =>
   `switchyard-${sanitizeName(serviceName)}-${sanitizeName(label)}`;
 
-const tokenizeCommand = (command: string) => {
-  const tokens: string[] = [];
-  let current = '';
-  let quote: '"' | "'" | null = null;
-
-  for (let index = 0; index < command.length; index += 1) {
-    const char = command[index]!;
-    if (quote) {
-      if (char === quote) {
-        quote = null;
-      } else {
-        current += char;
-      }
-      continue;
-    }
-    if (char === '"' || char === "'") {
-      quote = char;
-      continue;
-    }
-    if (/\s/.test(char)) {
-      if (current) {
-        tokens.push(current);
-        current = '';
-      }
-      continue;
-    }
-    current += char;
-  }
-
-  if (quote) {
-    throw new HttpError(400, 'Compose command has an unclosed quote');
-  }
-  if (current) {
-    tokens.push(current);
-  }
-  return tokens;
-};
-
-const parseComposeCommand = ({
-  command,
-  defaultProjectName,
-}: {
-  command: string;
-  defaultProjectName: string;
-}) => {
-  const tokens = tokenizeCommand(command.trim());
-  if (tokens.length < 5 || tokens[0] !== 'docker' || tokens[1] !== 'compose') {
-    throw new HttpError(
-      400,
-      'Compose command must start with: docker compose -f <file> up -d <service>',
-    );
-  }
-
-  let composeFile: string | undefined;
-  let composeProjectName = defaultProjectName;
-  let composeService: string | undefined;
-  let sawUp = false;
-  let index = 2;
-
-  while (index < tokens.length) {
-    const token = tokens[index]!;
-    if (!sawUp) {
-      if (token === '-f' || token === '--file') {
-        composeFile = tokens[index + 1];
-        index += 2;
-        continue;
-      }
-      if (token === '-p' || token === '--project-name') {
-        composeProjectName = tokens[index + 1] ?? composeProjectName;
-        index += 2;
-        continue;
-      }
-      if (token === 'up') {
-        sawUp = true;
-        index += 1;
-        continue;
-      }
-      throw new HttpError(
-        400,
-        `Unsupported compose command token '${token}'. Use docker compose -f <file> [-p <project>] up -d <service>`,
-      );
-    }
-
-    if (token === '-d' || token === '--detach') {
-      index += 1;
-      continue;
-    }
-    if (!composeService) {
-      composeService = token;
-      index += 1;
-      continue;
-    }
-    throw new HttpError(400, 'Compose command must target exactly one service after docker compose up');
-  }
-
-  if (!composeFile) {
-    throw new HttpError(400, 'Compose command must include -f <compose-file>');
-  }
-  if (!sawUp || !composeService) {
-    throw new HttpError(400, 'Compose command must include up -d <service>');
-  }
-
-  return {
-    composeCommand: command.trim(),
-    composeFile,
-    composeProjectName,
-    composeService,
-  };
-};
-
 const parseMetadata = parseEnvironmentMetadata;
 const normalizeRuntimeKind = (value?: string | null): RuntimeKind =>
   value === 'docker-compose' ? 'docker-compose' : 'docker';
@@ -299,6 +188,12 @@ const normalizeTextField = (value?: string): string | undefined => {
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;
+};
+
+const normalizeComposeYaml = (value?: string) => {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? `${trimmed}\n` : undefined;
 };
 
 const readOptionalStringField = (record: Record<string, unknown>, field: string): string | null => {
@@ -346,6 +241,55 @@ const cloneMetadata = (metadata: Prisma.JsonValue | null | undefined): Prisma.Js
     return { ...(metadata as Prisma.JsonObject) };
   }
   return {};
+};
+
+const parseComposeYamlConfig = ({
+  composeYaml,
+  composeService,
+  composeProjectName,
+}: {
+  composeYaml?: string;
+  composeService?: string;
+  composeProjectName: string;
+}) => {
+  const normalizedComposeYaml = normalizeComposeYaml(composeYaml);
+  const normalizedComposeService = normalizeTextField(composeService);
+  if (!normalizedComposeYaml || !normalizedComposeService) {
+    return {
+      composeYaml: normalizedComposeYaml,
+      composeFile: normalizedComposeYaml ? `.switchyard/compose-projects/${composeProjectName}.compose.yml` : undefined,
+      composeService: normalizedComposeService,
+      composeProjectName,
+    };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = YAML.parse(normalizedComposeYaml);
+  } catch (error) {
+    throw new HttpError(
+      400,
+      `docker-compose.yaml is invalid: ${error instanceof Error ? error.message : 'parse failed'}`,
+    );
+  }
+
+  const services =
+    parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>).services
+      : undefined;
+  if (!services || typeof services !== 'object' || Array.isArray(services)) {
+    throw new HttpError(400, 'docker-compose.yaml must define a top-level services map');
+  }
+  if (!(normalizedComposeService in (services as Record<string, unknown>))) {
+    throw new HttpError(400, `Ingress service '${normalizedComposeService}' was not found in docker-compose.yaml`);
+  }
+
+  return {
+    composeYaml: normalizedComposeYaml,
+    composeFile: `.switchyard/compose-projects/${composeProjectName}.compose.yml`,
+    composeService: normalizedComposeService,
+    composeProjectName,
+  };
 };
 
 const mergeMetadata = (
@@ -417,20 +361,14 @@ const buildEnvRecord = async ({
   const containerName = buildContainerName(serviceName, label);
   const composeConfig =
     runtimeKind === 'docker-compose'
-      ? normalizeTextField(input.composeCommand)
-        ? parseComposeCommand({
-            command: input.composeCommand!,
-            defaultProjectName: buildComposeProjectName(serviceName, label),
-          })
-        : {
-            composeCommand: existingMeta.composeCommand,
-            composeFile: normalizeTextField(input.composeFile) ?? existingMeta.composeFile,
-            composeService: normalizeTextField(input.composeService) ?? existingMeta.composeService,
-            composeProjectName:
-              normalizeTextField(input.composeProjectName) ??
-              existingMeta.composeProjectName ??
-              buildComposeProjectName(serviceName, label),
-          }
+      ? parseComposeYamlConfig({
+          composeYaml: input.composeYaml ?? existingMeta.composeYaml,
+          composeService: input.composeService ?? existingMeta.composeService,
+          composeProjectName:
+            normalizeTextField(input.composeProjectName) ??
+            existingMeta.composeProjectName ??
+            buildComposeProjectName(serviceName, label),
+        })
       : undefined;
   if (runtimeKind === 'docker-compose' && !envConfig.dockerNetwork) {
     throw new HttpError(400, 'docker-compose mode requires DOCKER_NETWORK so Switchyard can route to the ingress container');
@@ -439,8 +377,8 @@ const buildEnvRecord = async ({
   if (runtimeKind === 'docker' && !dockerImage) {
     throw new HttpError(400, `Environment ${label} requires a docker image`);
   }
-  if (runtimeKind === 'docker-compose' && (!composeConfig?.composeFile || !composeConfig.composeService)) {
-    throw new HttpError(400, `Environment ${label} requires a valid compose command in docker-compose mode`);
+  if (runtimeKind === 'docker-compose' && (!composeConfig?.composeYaml || !composeConfig.composeService)) {
+    throw new HttpError(400, `Environment ${label} requires docker-compose.yaml content and an ingress service`);
   }
 
   const metadata = mergeMetadata(existing?.metadata, {
@@ -449,7 +387,7 @@ const buildEnvRecord = async ({
     envVars,
     containerName,
     runtimeKind,
-    composeCommand: composeConfig?.composeCommand,
+    composeYaml: composeConfig?.composeYaml,
     composeFile: composeConfig?.composeFile,
     composeService: composeConfig?.composeService,
     composeProjectName: composeConfig?.composeProjectName,
@@ -497,8 +435,7 @@ const serializeService = (service: ServiceWithRelations) => {
         runtimeKind: meta.runtimeKind ?? 'docker',
         targetUrl: env.targetUrl,
         dockerImage: env.dockerImage,
-        composeCommand: meta.composeCommand ?? null,
-        composeFile: meta.composeFile ?? null,
+        composeYaml: meta.composeYaml ?? null,
         composeService: meta.composeService ?? null,
         composeProjectName: meta.composeProjectName ?? null,
         weightPercent: env.weightPercent,
@@ -585,11 +522,12 @@ const provisionDocker = async (
       APP_VERSION: `bootstrap-${new Date().toISOString()}`,
     };
     if (runtimeKind === 'docker-compose') {
-      if (!parsed.composeFile || !parsed.composeService || !parsed.composeProjectName) {
+      if (!parsed.composeYaml || !parsed.composeService || !parsed.composeProjectName) {
         throw new HttpError(400, `Environment ${env.label} is missing compose settings`);
       }
       await ensureDockerComposeProject({
         composeFile: parsed.composeFile,
+        composeYaml: parsed.composeYaml,
         serviceName: parsed.composeService,
         projectName: parsed.composeProjectName,
         containerName,
@@ -839,7 +777,7 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
         }
         metadataPatch.runtimeKind = nextRuntimeKind;
         if (nextRuntimeKind === 'docker') {
-          metadataPatch.composeCommand = undefined;
+          metadataPatch.composeYaml = undefined;
           metadataPatch.composeFile = undefined;
           metadataPatch.composeService = undefined;
           metadataPatch.composeProjectName = undefined;
@@ -859,36 +797,43 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
       if (nextRuntimeKind === 'docker-compose' && target.dockerImage !== null) {
         envUpdateData.dockerImage = null;
       }
-      if (typeof envInput.composeCommand === 'string' && envInput.composeCommand.trim().length > 0) {
+      if (typeof envInput.composeYaml === 'string' && envInput.composeYaml.trim().length > 0) {
         if (parsed.containerState === 'running') {
-          throw new HttpError(400, `Stop ${envInput.label} before changing compose command`);
+          throw new HttpError(400, `Stop ${envInput.label} before changing docker-compose.yaml`);
         }
-        const nextComposeConfig = parseComposeCommand({
-          command: envInput.composeCommand,
-          defaultProjectName: buildComposeProjectName(service.name, target.label),
+        const nextComposeConfig = parseComposeYamlConfig({
+          composeYaml: envInput.composeYaml,
+          composeService: envInput.composeService ?? parsed.composeService,
+          composeProjectName:
+            normalizeTextField(envInput.composeProjectName) ??
+            parsed.composeProjectName ??
+            buildComposeProjectName(service.name, target.label),
         });
-        metadataPatch.composeCommand = nextComposeConfig.composeCommand;
+        metadataPatch.composeYaml = nextComposeConfig.composeYaml;
         metadataPatch.composeFile = nextComposeConfig.composeFile;
         metadataPatch.composeService = nextComposeConfig.composeService;
         metadataPatch.composeProjectName = nextComposeConfig.composeProjectName;
-        envChangeDetails.push('compose command updated');
-        envMetadata.composeCommand = nextComposeConfig.composeCommand;
-      }
-      if (typeof envInput.composeFile === 'string' && envInput.composeFile.trim() !== parsed.composeFile) {
-        if (parsed.containerState === 'running') {
-          throw new HttpError(400, `Stop ${envInput.label} before changing composeFile`);
-        }
-        metadataPatch.composeFile = envInput.composeFile.trim();
-        envChangeDetails.push('composeFile updated');
-        envMetadata.composeFile = envInput.composeFile.trim();
+        envChangeDetails.push('docker-compose.yaml updated');
+        envMetadata.composeYaml = nextComposeConfig.composeYaml;
       }
       if (typeof envInput.composeService === 'string' && envInput.composeService.trim() !== parsed.composeService) {
         if (parsed.containerState === 'running') {
           throw new HttpError(400, `Stop ${envInput.label} before changing composeService`);
         }
-        metadataPatch.composeService = envInput.composeService.trim();
+        const nextComposeConfig = parseComposeYamlConfig({
+          composeYaml: envInput.composeYaml ?? parsed.composeYaml,
+          composeService: envInput.composeService,
+          composeProjectName:
+            normalizeTextField(envInput.composeProjectName) ??
+            parsed.composeProjectName ??
+            buildComposeProjectName(service.name, target.label),
+        });
+        metadataPatch.composeYaml = nextComposeConfig.composeYaml;
+        metadataPatch.composeFile = nextComposeConfig.composeFile;
+        metadataPatch.composeService = nextComposeConfig.composeService;
+        metadataPatch.composeProjectName = nextComposeConfig.composeProjectName;
         envChangeDetails.push('composeService updated');
-        envMetadata.composeService = envInput.composeService.trim();
+        envMetadata.composeService = nextComposeConfig.composeService;
       }
       if (
         typeof envInput.composeProjectName === 'string' &&
@@ -897,9 +842,17 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
         if (parsed.containerState === 'running') {
           throw new HttpError(400, `Stop ${envInput.label} before changing composeProjectName`);
         }
-        metadataPatch.composeProjectName = envInput.composeProjectName.trim();
+        const nextComposeConfig = parseComposeYamlConfig({
+          composeYaml: envInput.composeYaml ?? parsed.composeYaml,
+          composeService: envInput.composeService ?? parsed.composeService,
+          composeProjectName: envInput.composeProjectName.trim(),
+        });
+        metadataPatch.composeYaml = nextComposeConfig.composeYaml;
+        metadataPatch.composeFile = nextComposeConfig.composeFile;
+        metadataPatch.composeService = nextComposeConfig.composeService;
+        metadataPatch.composeProjectName = nextComposeConfig.composeProjectName;
         envChangeDetails.push('composeProjectName updated');
-        envMetadata.composeProjectName = envInput.composeProjectName.trim();
+        envMetadata.composeProjectName = nextComposeConfig.composeProjectName;
       }
       if (Object.keys(metadataPatch).length > 0) {
         envUpdateData.metadata = mergeMetadata(target.metadata, metadataPatch);
@@ -1028,11 +981,12 @@ export const startEnvironment = async (input: EnvironmentToggleInput, actor: Act
   };
 
   if (runtimeKind === 'docker-compose') {
-    if (!parsed.composeFile || !parsed.composeService || !parsed.composeProjectName) {
+    if (!parsed.composeYaml || !parsed.composeService || !parsed.composeProjectName) {
       throw new HttpError(400, `Environment ${environment.label} is missing compose settings`);
     }
     await ensureDockerComposeProject({
       composeFile: parsed.composeFile,
+      composeYaml: parsed.composeYaml,
       serviceName: parsed.composeService,
       projectName: parsed.composeProjectName,
       containerName,
@@ -1102,9 +1056,10 @@ export const stopEnvironment = async (input: EnvironmentToggleInput, actor: Acto
   }
 
   const containerName = parsed.containerName ?? buildContainerName(service.name, environment.label);
-  if ((parsed.runtimeKind ?? 'docker') === 'docker-compose' && parsed.composeFile && parsed.composeProjectName) {
+  if ((parsed.runtimeKind ?? 'docker') === 'docker-compose' && parsed.composeProjectName) {
     await stopDockerComposeProject({
       composeFile: parsed.composeFile,
+      composeYaml: parsed.composeYaml,
       projectName: parsed.composeProjectName,
     }).catch(() => undefined);
   } else {
@@ -1143,9 +1098,10 @@ export const removeEnvironment = async (input: EnvironmentToggleInput, actor: Ac
   }
 
   const containerName = parsed.containerName ?? buildContainerName(service.name, environment.label);
-  if ((parsed.runtimeKind ?? 'docker') === 'docker-compose' && parsed.composeFile && parsed.composeProjectName) {
+  if ((parsed.runtimeKind ?? 'docker') === 'docker-compose' && parsed.composeProjectName) {
     await removeDockerComposeProject({
       composeFile: parsed.composeFile,
+      composeYaml: parsed.composeYaml,
       projectName: parsed.composeProjectName,
     }).catch(() => undefined);
   } else {
@@ -1259,13 +1215,15 @@ export const deleteService = async (serviceId: string, actor: ActorUser) => {
   for (const environment of service.environments) {
     const containerName = buildContainerName(service.name, environment.label);
     const parsed = parseMetadata(environment.metadata);
-    if ((parsed.runtimeKind ?? 'docker') === 'docker-compose' && parsed.composeFile && parsed.composeProjectName) {
+    if ((parsed.runtimeKind ?? 'docker') === 'docker-compose' && parsed.composeProjectName) {
       await stopDockerComposeProject({
         composeFile: parsed.composeFile,
+        composeYaml: parsed.composeYaml,
         projectName: parsed.composeProjectName,
       }).catch(() => undefined);
       await removeDockerComposeProject({
         composeFile: parsed.composeFile,
+        composeYaml: parsed.composeYaml,
         projectName: parsed.composeProjectName,
       }).catch(() => undefined);
     } else {

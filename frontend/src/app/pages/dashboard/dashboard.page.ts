@@ -74,7 +74,9 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       registryPassword: [''],
       runtimeKind: ['docker' as RuntimeKind, Validators.required],
       dockerImage: ['cuaupro/switchyard-sample:latest'],
-      composeCommand: [''],
+      composeYaml: [''],
+      composeService: [''],
+      composeProjectName: [''],
       appPort: [4000, [Validators.required, Validators.min(1), Validators.max(65535)]],
       healthEndpoint: [''],
       envVarsText: [''],
@@ -151,7 +153,9 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       registryPassword,
       runtimeKind,
       dockerImage,
-      composeCommand,
+      composeYaml,
+      composeService,
+      composeProjectName,
       appPort,
       healthEndpoint,
       envVarsText,
@@ -172,7 +176,9 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
           label: 'slot-a',
           runtimeKind,
           dockerImage: runtimeKind === 'docker' ? dockerImage : undefined,
-          composeCommand: runtimeKind === 'docker-compose' ? composeCommand?.trim() || undefined : undefined,
+          composeYaml: runtimeKind === 'docker-compose' ? composeYaml?.trim() || undefined : undefined,
+          composeService: runtimeKind === 'docker-compose' ? composeService?.trim() || undefined : undefined,
+          composeProjectName: runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
           appPort: appPortNum,
           weightPercent: 0,
           envVars: parsedEnvVars,
@@ -181,7 +187,9 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
           label: 'slot-b',
           runtimeKind,
           dockerImage: runtimeKind === 'docker' ? dockerImage : undefined,
-          composeCommand: runtimeKind === 'docker-compose' ? composeCommand?.trim() || undefined : undefined,
+          composeYaml: runtimeKind === 'docker-compose' ? composeYaml?.trim() || undefined : undefined,
+          composeService: runtimeKind === 'docker-compose' ? composeService?.trim() || undefined : undefined,
+          composeProjectName: runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
           appPort: appPortNum,
           weightPercent: 100,
           envVars: parsedEnvVars,
@@ -222,7 +230,9 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
             registryPassword: '',
             runtimeKind: 'docker',
             dockerImage: 'cuaupro/switchyard-sample:latest',
-            composeCommand: '',
+            composeYaml: '',
+            composeService: '',
+            composeProjectName: '',
             appPort: 4000,
             healthEndpoint: '',
             envVarsText: '',
@@ -394,7 +404,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     const form = this.envForms.get(environment.id);
     if (!form?.valid || !this.canEdit(environment)) return;
     this.setEnvSaving(environment.id, true);
-    const { runtimeKind, dockerImage, composeCommand, appPort, envVarsText } =
+    const { runtimeKind, dockerImage, composeYaml, composeService, composeProjectName, appPort, envVarsText } =
       form.getRawValue();
     const parsedEnvVars = this.parseEnvVarsText(envVarsText);
     this.api
@@ -404,7 +414,9 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
             label: environment.label,
             runtimeKind,
             dockerImage: runtimeKind === 'docker' ? dockerImage : undefined,
-            composeCommand: runtimeKind === 'docker-compose' ? composeCommand?.trim() || undefined : undefined,
+            composeYaml: runtimeKind === 'docker-compose' ? composeYaml?.trim() || undefined : undefined,
+            composeService: runtimeKind === 'docker-compose' ? composeService?.trim() || undefined : undefined,
+            composeProjectName: runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
             appPort: Number(appPort),
             envVars: parsedEnvVars,
           },
@@ -722,7 +734,9 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         this.fb.nonNullable.group({
           runtimeKind: [(env.runtimeKind ?? 'docker') as RuntimeKind, Validators.required],
           dockerImage: [''],
-          composeCommand: [''],
+          composeYaml: [''],
+          composeService: [''],
+          composeProjectName: [''],
           appPort: [4000, [Validators.required, Validators.min(1), Validators.max(65535)]],
           envVarsText: [''],
         }),
@@ -732,7 +746,9 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       {
         runtimeKind: (env.runtimeKind ?? 'docker') as RuntimeKind,
         dockerImage: env.dockerImage ?? '',
-        composeCommand: env.composeCommand ?? '',
+        composeYaml: env.composeYaml ?? '',
+        composeService: env.composeService ?? '',
+        composeProjectName: env.composeProjectName ?? '',
         appPort: env.appPort ?? 4000,
         envVarsText: this.formatEnvVars(env.envVars),
       },

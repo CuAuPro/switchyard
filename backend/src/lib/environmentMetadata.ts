@@ -10,7 +10,7 @@ export type EnvironmentMetadata = {
   containerName?: string;
   envVars?: Record<string, string>;
   runtimeKind?: RuntimeKind;
-  composeCommand?: string;
+  composeYaml?: string;
   composeFile?: string;
   composeService?: string;
   composeProjectName?: string;
@@ -31,7 +31,7 @@ export const parseEnvironmentMetadata = (
     value?.runtimeKind === 'docker' || value?.runtimeKind === 'docker-compose'
       ? value.runtimeKind
       : undefined;
-  const composeCommand = typeof value?.composeCommand === 'string' ? value.composeCommand : undefined;
+  const composeYaml = typeof value?.composeYaml === 'string' ? value.composeYaml : undefined;
   const composeFile = typeof value?.composeFile === 'string' ? value.composeFile : undefined;
   const composeService = typeof value?.composeService === 'string' ? value.composeService : undefined;
   const composeProjectName =
@@ -55,7 +55,7 @@ export const parseEnvironmentMetadata = (
     containerName,
     envVars,
     runtimeKind,
-    composeCommand,
+    composeYaml,
     composeFile,
     composeService,
     composeProjectName,

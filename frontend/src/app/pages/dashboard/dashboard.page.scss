@@ -255,6 +255,13 @@
   }
 }
 
+.compose-editor {
+  font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+  line-height: 1.45;
+  min-height: 12rem;
+  white-space: pre;
+}
+
 .inline-hint {
   margin: -0.1rem 0 0.1rem;
   font-size: 0.82rem;

@@ -170,11 +170,22 @@
               </label>
             } @else {
               <label>
-                Compose command
-                <input
-                  formControlName="composeCommand"
-                  placeholder='docker compose -f "C:\apps\my-app\compose.yml" -p my-app up -d caddy'
-                />
+                Ingress service name
+                <input formControlName="composeService" placeholder="caddy" />
+              </label>
+              <label>
+                Compose project name (optional)
+                <input formControlName="composeProjectName" placeholder="my-app" />
+              </label>
+              <label>
+                docker-compose.yaml
+                <textarea
+                  class="compose-editor"
+                  formControlName="composeYaml"
+                  rows="12"
+                  spellcheck="false"
+                  placeholder="services:&#10;  caddy:&#10;    image: caddy:2&#10;    ports:&#10;      - &quot;80:80&quot;"
+                ></textarea>
               </label>
             }
             <label>
@@ -321,12 +332,12 @@
                       </div>
                       @if (env.runtimeKind === 'docker-compose') {
                         <div>
-                          <dt>Compose file</dt>
-                          <dd>{{ env.composeFile || 'not set' }}</dd>
-                        </div>
-                        <div>
                           <dt>Ingress service</dt>
                           <dd>{{ env.composeService || 'not set' }}</dd>
+                        </div>
+                        <div>
+                          <dt>Compose project</dt>
+                          <dd>{{ env.composeProjectName || 'auto-generated' }}</dd>
                         </div>
                       }
                     </dl>
@@ -378,8 +389,22 @@
                         </label>
                       } @else {
                         <label>
-                          Compose command
-                          <input formControlName="composeCommand" [readonly]="!canEdit(env) || !isOperator()" />
+                          Ingress service name
+                          <input formControlName="composeService" [readonly]="!canEdit(env) || !isOperator()" />
+                        </label>
+                        <label>
+                          Compose project name (optional)
+                          <input formControlName="composeProjectName" [readonly]="!canEdit(env) || !isOperator()" />
+                        </label>
+                        <label>
+                          docker-compose.yaml
+                          <textarea
+                            class="compose-editor"
+                            formControlName="composeYaml"
+                            rows="12"
+                            spellcheck="false"
+                            [readonly]="!canEdit(env) || !isOperator()"
+                          ></textarea>
                         </label>
                       }
                       <label>
