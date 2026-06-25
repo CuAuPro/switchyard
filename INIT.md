@@ -10,9 +10,8 @@ cd scripts
 
 This script performs:
 1. `pnpm install` inside `backend/`, `frontend/`, and `sample-app/`.
-2. `pnpm exec prisma migrate deploy` (falls back to `migrate dev` on first run).
-3. `pnpm run caddyfile` to emit the latest Caddyfile preview and push it via the admin API if configured.
-4. `docker build -t switchyard-sample ./sample-app` (if Docker CLI is detected) so the backend can launch sample containers automatically.
+2. `pnpm run bootstrap` inside `backend/` to run migrations, report setup status, and sync the router.
+3. `docker build -t switchyard-sample ./sample-app` (if Docker CLI is detected) so the backend can launch sample containers automatically.
 
 Before running compose, ensure `caddy/Caddyfile` exists locally:
 ```bash

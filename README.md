@@ -75,7 +75,7 @@ For full local development (build/test/edit backend + frontend), use:
 
 This script installs dependencies, runs migrations, ensures Docker network setup, starts Caddy (dev compose), and pushes the generated router config.
 
-For prebuilt production images, run `scripts/init.sh` first; it runs `prisma migrate deploy` before the router push.
+For prebuilt production images, run `scripts/init.sh` first; it runs the backend bootstrap step before the stack comes up.
 
 ## Compose Files
 - `docker-compose.yml`

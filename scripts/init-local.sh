@@ -57,12 +57,6 @@ if ! has_better_sqlite3_native; then
   pnpm exec prisma generate
 fi
 
-echo "Applying Prisma migrations"
-if ! pnpm exec prisma migrate deploy; then
-  echo "migrate deploy failed (likely first run), falling back to migrate dev"
-  pnpm exec prisma migrate dev --name init
-fi
-
 if command -v docker >/dev/null 2>&1; then
   echo "Starting caddy service from docker-compose.dev.yml"
   docker compose -f "$ROOT/docker-compose.dev.yml" up -d caddy
@@ -70,8 +64,8 @@ else
   echo "Docker CLI not found; skipping caddy startup"
 fi
 
-echo "Pushing router config via Caddy admin API"
-pnpm run caddyfile
+echo "Running backend bootstrap"
+pnpm run bootstrap
 
 echo "Installing frontend dependencies"
 cd "$ROOT/frontend"

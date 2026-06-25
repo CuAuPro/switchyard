@@ -36,27 +36,11 @@ if [[ -d backend/switchyard.db ]]; then
 fi
 touch backend/switchyard.db
 
-echo "Running Prisma migrations inside backend container"
-compose run --rm --entrypoint /bin/sh backend -lc '\
-if [ -x ./node_modules/.bin/prisma ]; then \
-  ./node_modules/.bin/prisma migrate deploy; \
-else \
-  echo "Prisma CLI not found in backend image."; \
-  echo "Rebuild or pull the backend image with prisma included."; \
-  exit 1; \
-fi'
-
 echo "Ensuring Caddy admin endpoint is running"
 compose up -d caddy
 
-echo "Regenerating and pushing Caddy router config"
-if ! compose run --rm --entrypoint node backend dist/scripts/generateCaddyfile.js; then
-  cat <<'WARN'
-Failed to push router config via Caddy admin API.
-Ensure the caddy service is running, then rerun:
-  docker compose run --rm --entrypoint node backend dist/scripts/generateCaddyfile.js
-WARN
-fi
+echo "Running backend bootstrap"
+compose run --rm --entrypoint node backend dist/scripts/bootstrapSystem.js
 
 if [[ ${#COMPOSE_FILE_FLAG[@]} -gt 0 ]]; then
   echo "Done. Bring the stack online with '${COMPOSE_BIN} ${COMPOSE_FILE_FLAG[*]} up -d'."

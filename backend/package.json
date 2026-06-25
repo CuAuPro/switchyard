@@ -25,6 +25,7 @@
     "test:watch": "jest --watch",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "bootstrap": "tsx src/scripts/bootstrapSystem.ts",
     "caddyfile": "tsx src/scripts/generateCaddyfile.ts",
     "swagger:generate": "tsx src/scripts/generateSwagger.ts",
     "postinstall": "prisma generate"

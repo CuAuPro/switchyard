@@ -72,7 +72,7 @@ Operational implication:
 - run migrations during init or CI/CD before long-running startup
 - example:
 ```bash
-docker compose run --rm --entrypoint /bin/sh backend -lc "./node_modules/.bin/prisma migrate deploy"
+pnpm run bootstrap
 ```
 
 For host Docker control from the backend container, mount:
@@ -108,6 +108,7 @@ Generated Caddy routes include:
 - `pnpm run test` - Jest test suite
 - `pnpm run prisma:generate` - regenerate Prisma client
 - `pnpm run prisma:migrate` - run Prisma migrate dev
+- `pnpm run bootstrap` - run deploy migrations, report setup status, and sync Caddy
 - `pnpm run caddyfile` - regenerate and push Caddy config
 - `pnpm run swagger:generate` - rebuild OpenAPI specs
 
