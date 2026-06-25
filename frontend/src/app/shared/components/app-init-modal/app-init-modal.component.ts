@@ -62,7 +62,7 @@ export class AppInitModalComponent {
   }
 
   get dialogWidth() {
-    return this.isCompose ? 'min(92rem, calc(100vw - 2rem))' : 'min(66rem, calc(100vw - 2rem))';
+    return this.isCompose ? 'min(92rem, calc(100vw - 2rem))' : 'min(78rem, calc(100vw - 2rem))';
   }
 
   readonly sectionsCollapsed = true;

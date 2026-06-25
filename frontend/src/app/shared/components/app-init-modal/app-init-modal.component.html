@@ -94,25 +94,25 @@
     </p-fieldset>
 
     <p-fieldset legend="Optional metadata" [toggleable]="true" [collapsed]="sectionsCollapsed">
-      <p-floatlabel variant="on">
+      <p-floatlabel variant="on" class="field-span-full">
         <input pInputText inputId="repository-url" formControlName="repositoryUrl" />
         <label for="repository-url">Repository URL</label>
       </p-floatlabel>
     </p-fieldset>
 
     <p-fieldset legend="Registry credentials" [toggleable]="true" [collapsed]="sectionsCollapsed">
-      <div class="fieldset-grid">
-        <p-floatlabel variant="on">
+      <div class="fieldset-grid fieldset-grid-stacked">
+        <p-floatlabel variant="on" class="field-span-full">
           <input pInputText inputId="registry-host" formControlName="registryHost" />
           <label for="registry-host">Registry host</label>
         </p-floatlabel>
 
-        <p-floatlabel variant="on">
+        <p-floatlabel variant="on" class="field-span-full">
           <input pInputText inputId="registry-username" formControlName="registryUsername" />
           <label for="registry-username">Registry username</label>
         </p-floatlabel>
 
-        <p-floatlabel variant="on">
+        <p-floatlabel variant="on" class="field-span-full">
           <input pInputText inputId="registry-password" type="password" formControlName="registryPassword" />
           <label for="registry-password">Registry password or token</label>
         </p-floatlabel>
