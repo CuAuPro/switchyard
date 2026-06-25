@@ -161,7 +161,16 @@ const safeRegenerateCaddy = async (context: string) => {
   }
 };
 
-const sanitizeName = (value: string) => value.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+const sanitizeName = (value: string) =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/đ/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
 const SLOT_A_LABEL = 'slot-a';
 const SLOT_B_LABEL = 'slot-b';
 
@@ -643,7 +652,7 @@ const reloadServiceOrThrow = async (serviceId: string) => {
 
 export const registerService = async (input: ServiceInput, actor: ActorUser) => {
   requireRole(actor.role, ['admin', 'operator']);
-  const normalizedName = input.name.trim();
+  const normalizedName = sanitizeName(input.name);
   if (!normalizedName) {
     throw new HttpError(400, 'Service name is required');
   }

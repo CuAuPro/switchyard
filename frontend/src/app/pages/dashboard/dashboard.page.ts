@@ -165,6 +165,8 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       envVarsText,
     } =
       this.createServiceForm.getRawValue();
+    const normalizedName = this.normalizeServiceName(name);
+    this.createServiceForm.get('name')?.patchValue(normalizedName, { emitEvent: false });
     const appPortNum = this.normalizeOptionalPort(appPort);
     const parsedEnvVars = this.parseEnvVarsText(envVarsText);
     if (!this.hasValidRegistryCredentials(registryUsername, registryPassword)) {
@@ -173,7 +175,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     }
     this.creating.set(true);
     const payload: CreateServicePayload = {
-      name,
+      name: normalizedName,
       description: description?.trim() || undefined,
       environments: [
         {
@@ -775,6 +777,15 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     this.syncRuntimePortValue(this.createServiceForm, this.createServiceForm.get('runtimeKind')?.value as RuntimeKind);
   }
 
+  onCreateNameInput() {
+    const nameControl = this.createServiceForm.get('name');
+    if (!nameControl) return;
+    const normalized = this.normalizeServiceName(String(nameControl.value ?? ''));
+    if (normalized !== nameControl.value) {
+      nameControl.patchValue(normalized, { emitEvent: false });
+    }
+  }
+
   onEnvRuntimeChange(environmentId: string) {
     const form = this.envForms.get(environmentId);
     if (!form) return;
@@ -999,8 +1010,20 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     }
   }
 
+  private normalizeServiceName(value: string) {
+    return value
+      .trim()
+      .toLowerCase()
+      .replace(/đ/g, 'd')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+  }
+
   private slugify(value: string) {
-    return value.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+    return this.normalizeServiceName(value);
   }
 
   containerStats() {

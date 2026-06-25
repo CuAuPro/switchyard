@@ -124,10 +124,7 @@
           <form class="create-service-form" [formGroup]="createServiceForm" (ngSubmit)="registerService()">
             <label>
               Service name
-              <input formControlName="name" placeholder="sample-api" />
-              <span class="field-hint">
-                Lowercase letters, numbers, and hyphens only.
-              </span>
+              <input formControlName="name" placeholder="sample-api" (input)="onCreateNameInput()" />
             </label>
             <label>
               Description

@@ -3,6 +3,17 @@ import YAML from 'yaml';
 
 import { registry } from '../openapi/registry.js';
 
+const normalizeServiceName = (value: string) =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/đ/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+
 const inferComposeServicePort = (composeYaml: string, composeService?: string) => {
   const parsed = YAML.parse(composeYaml);
   const services =
@@ -148,7 +159,7 @@ export const createServiceSchema = registry.register(
   'CreateServiceRequest',
   z
     .object({
-      name: z.string().min(2),
+      name: z.string().transform(normalizeServiceName).pipe(z.string().min(2)),
       description: z.string().optional(),
       repositoryUrl: z.string().url().optional(),
       healthEndpoint: healthEndpointField.optional(),
