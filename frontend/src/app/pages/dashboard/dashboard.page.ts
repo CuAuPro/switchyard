@@ -49,6 +49,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
   createPanelOpen = signal(false);
   createServiceForm: FormGroup;
   metadataModal = signal<string | null>(null);
+  envConfigModal = signal<{ serviceId: string; environmentId: string } | null>(null);
   stopProdModal = signal<{ serviceId: string; environmentLabel: string } | null>(null);
   wsStatus = signal<'connecting' | 'open' | 'closed' | 'error'>('connecting');
   wsStatusMessage = signal<string | null>(null);
@@ -434,6 +435,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           this.setEnvSaving(environment.id, false);
+          this.closeEnvConfigModal();
           this.loadData();
         },
         error: (err) => {
@@ -723,6 +725,21 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
 
   isMetadataModalOpen(serviceId: string) {
     return this.metadataModal() === serviceId;
+  }
+
+  openEnvConfigModal(service: Service, env: ServiceEnvironment) {
+    if (!this.isOperator() || !this.canEdit(env)) return;
+    this.ensureEnvForm(env);
+    this.envConfigModal.set({ serviceId: service.id, environmentId: env.id });
+  }
+
+  closeEnvConfigModal() {
+    this.envConfigModal.set(null);
+  }
+
+  isEnvConfigModalOpen(service: Service, env: ServiceEnvironment) {
+    const modal = this.envConfigModal();
+    return modal?.serviceId === service.id && modal.environmentId === env.id;
   }
 
   private setEnvSaving(envId: string, saving: boolean) {

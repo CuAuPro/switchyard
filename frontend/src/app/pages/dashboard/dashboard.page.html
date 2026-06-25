@@ -386,98 +386,101 @@
                         <span class="button-spinner" *ngIf="isEnvToggling(env.id) && canStop(env)" aria-hidden="true"></span>
                         {{ isEnvToggling(env.id) && canStop(env) ? 'Stopping…' : 'Stop' }}
                       </button>
+                      <button
+                        type="button"
+                        class="ghost"
+                        (click)="openEnvConfigModal(service, env)"
+                        [disabled]="!canEdit(env) || !isOperator()"
+                        [title]="canEdit(env) ? '' : 'Stop slot before opening configuration'"
+                      >
+                        Configure
+                      </button>
                     </div>
 
-                    <form
-                      class="env-config"
-                      [formGroup]="envForms.get(env.id)!"
-                      (ngSubmit)="updateEnvironment(service, env)"
-                    >
-                      <label class="select-field">
-                        Runtime
-                        <select
-                          formControlName="runtimeKind"
-                          [disabled]="true"
-                          (change)="onEnvRuntimeChange(env.id, service.name)"
-                        >
-                          <option value="docker">Docker container</option>
-                          <option value="docker-compose">Docker Compose project</option>
-                        </select>
-                      </label>
-                      @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker-compose') {
-                        <p class="inline-hint">
-                          Switchyard will start the full compose project and route traffic to the compose services on
-                          the shared Docker network.
-                        </p>
-                      }
-                      @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker') {
-                        <label>
-                          Docker image
-                          <input formControlName="dockerImage" readonly />
-                        </label>
-                      } @else {
-                        <label>
-                          Compose project name (optional)
-                          <input formControlName="composeProjectName" readonly />
-                        </label>
-                        <label>
-                          docker-compose.yaml
-                          <textarea
-                            class="compose-editor"
-                            formControlName="composeYaml"
-                            rows="12"
-                            spellcheck="false"
-                            readonly
-                          ></textarea>
-                        </label>
-                      }
-                      @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker') {
-                        <label>
-                          APP_PORT (ingress target)
-                          <input
-                            type="number"
-                            formControlName="appPort"
-                            [readonly]="!canEdit(env) || !isOperator()"
-                            placeholder="4000"
-                          />
-                        </label>
-                      }
-                      <label>
-                        Extra env vars (KEY=VALUE per line)
-                        <textarea
-                          formControlName="envVarsText"
-                          rows="4"
-                          [readonly]="!canEdit(env) || !isOperator()"
-                          placeholder="FEATURE_X=true&#10;LOG_LEVEL=debug"
-                        ></textarea>
-                      </label>
-                      <div class="env-config-footer">
-                        <button
-                          type="submit"
-                          [disabled]="
-                            !isOperator() || !canEdit(env) || envForms.get(env.id)?.invalid || isEnvSaving(env.id)
-                          "
-                        >
-                          {{
-                            isEnvSaving(env.id)
-                              ? 'Saving…'
-                              : canEdit(env)
-                                ? 'Save config'
-                                : 'Stop to edit'
-                          }}
-                        </button>
-                        <button
-                          type="button"
-                          class="ghost danger"
-                          (click)="removeEnvironment(service, env)"
-                          [disabled]="!canRemove(env) || isEnvToggling(env.id) || !isOperator()"
-                          [title]="removeTooltip(env)"
-                        >
-                          <span class="button-spinner" *ngIf="isEnvToggling(env.id) && canRemove(env)" aria-hidden="true"></span>
-                          {{ isEnvToggling(env.id) && canRemove(env) ? 'Removing…' : 'Remove' }}
-                        </button>
+                    @if (isEnvConfigModalOpen(service, env)) {
+                      <div class="confirm-modal-backdrop" (click)="closeEnvConfigModal()">
+                        <section class="config-modal" (click)="$event.stopPropagation()">
+                          <header>
+                            <p class="eyebrow">Configure</p>
+                            <h3>{{ service.name }} · {{ slotName(env) }}</h3>
+                            <p>Runtime definition is fixed after init. Only supported mutable fields are shown here.</p>
+                          </header>
+                          <form
+                            class="env-config"
+                            [formGroup]="envForms.get(env.id)!"
+                            (ngSubmit)="updateEnvironment(service, env)"
+                          >
+                            <label class="select-field">
+                              Runtime
+                              <select formControlName="runtimeKind" disabled>
+                                <option value="docker">Docker container</option>
+                                <option value="docker-compose">Docker Compose project</option>
+                              </select>
+                            </label>
+                            @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker-compose') {
+                              <p class="inline-hint">
+                                Switchyard will start the full compose project and route traffic to the compose services on
+                                the shared Docker network.
+                              </p>
+                            }
+                            @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker') {
+                              <label>
+                                Docker image
+                                <input formControlName="dockerImage" readonly />
+                              </label>
+                            } @else {
+                              <label>
+                                Compose project name
+                                <input formControlName="composeProjectName" readonly />
+                              </label>
+                              <label>
+                                docker-compose.yaml
+                                <textarea
+                                  class="compose-editor"
+                                  formControlName="composeYaml"
+                                  rows="12"
+                                  spellcheck="false"
+                                  readonly
+                                ></textarea>
+                              </label>
+                            }
+                            @if (envForms.get(env.id)?.get('runtimeKind')?.value === 'docker') {
+                              <label>
+                                APP_PORT (ingress target)
+                                <input type="number" formControlName="appPort" placeholder="4000" />
+                              </label>
+                            }
+                            <label>
+                              Extra env vars (KEY=VALUE per line)
+                              <textarea
+                                formControlName="envVarsText"
+                                rows="4"
+                                placeholder="FEATURE_X=true&#10;LOG_LEVEL=debug"
+                              ></textarea>
+                            </label>
+                            <footer class="env-config-footer">
+                              <button
+                                type="submit"
+                                [disabled]="!isOperator() || envForms.get(env.id)?.invalid || isEnvSaving(env.id)"
+                              >
+                                {{ isEnvSaving(env.id) ? 'Saving…' : 'Save config' }}
+                              </button>
+                              <button
+                                type="button"
+                                class="ghost danger"
+                                (click)="removeEnvironment(service, env)"
+                                [disabled]="!canRemove(env) || isEnvToggling(env.id) || !isOperator()"
+                                [title]="removeTooltip(env)"
+                              >
+                                <span class="button-spinner" *ngIf="isEnvToggling(env.id) && canRemove(env)" aria-hidden="true"></span>
+                                {{ isEnvToggling(env.id) && canRemove(env) ? 'Removing…' : 'Remove' }}
+                              </button>
+                              <button type="button" class="ghost" (click)="closeEnvConfigModal()">Close</button>
+                            </footer>
+                          </form>
+                        </section>
                       </div>
-                    </form>
+                    }
 
                     @if (isStopProdModalOpen(service, env)) {
                       <div class="confirm-modal-backdrop" (click)="closeStopProdModal()">
