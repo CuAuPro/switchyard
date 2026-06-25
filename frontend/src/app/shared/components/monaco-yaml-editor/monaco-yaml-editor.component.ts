@@ -3,6 +3,7 @@ import {
   AfterViewInit,
   Component,
   ElementRef,
+  effect,
   forwardRef,
   Input,
   NgZone,
@@ -11,6 +12,7 @@ import {
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import type * as MonacoNamespace from 'monaco-editor';
+import { ThemeService } from '../../../core/services/theme.service';
 
 type MonacoApi = typeof MonacoNamespace;
 type MonacoLoader = {
@@ -145,7 +147,15 @@ export class MonacoYamlEditorComponent implements AfterViewInit, OnDestroy, Cont
   private onTouched: () => void = () => undefined;
   private destroyed = false;
 
-  constructor(private zone: NgZone) {}
+  constructor(
+    private zone: NgZone,
+    private theme: ThemeService,
+  ) {
+    effect(() => {
+      const mode = this.theme.theme();
+      window.monaco?.editor.setTheme(mode === 'dark' ? 'vs-dark' : 'vs');
+    });
+  }
 
   async ngAfterViewInit() {
     const monaco = await loadMonaco();
@@ -174,7 +184,7 @@ export class MonacoYamlEditorComponent implements AfterViewInit, OnDestroy, Cont
       fontFamily: 'Cascadia Code, Fira Code, Consolas, monospace',
       ariaLabel: this.ariaLabel,
       padding: { top: 12, bottom: 12 },
-      theme: 'vs',
+      theme: this.theme.theme() === 'dark' ? 'vs-dark' : 'vs',
     });
 
     this.editor.onDidBlurEditorText(() => this.zone.run(() => this.onTouched()));

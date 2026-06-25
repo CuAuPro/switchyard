@@ -19,6 +19,14 @@
           tooltipPosition="bottom"
           aria-label="Control link status"
         ></span>
+        <p-selectbutton
+          class="theme-switch"
+          [ngModel]="theme.theme()"
+          [options]="themeOptions"
+          optionLabel="label"
+          optionValue="value"
+          (onChange)="setTheme($event.value)"
+        />
         @if (isOperator()) {
           <button pButton type="button" icon="pi pi-plus" label="New app" (click)="openCreatePanel()"></button>
         }
@@ -139,7 +147,7 @@
                         <small>{{ container.environmentLabel }} - {{ container.containerName }}</small>
                       </td>
                       <td>
-                        <p-tag [severity]="containerStateSeverity(container.state)" [value]="container.state"></p-tag>
+                        <p-tag [severity]="containerStateSeverity(container.state)" [styleClass]="containerStateClassName(container.state)" [value]="container.state"></p-tag>
                       </td>
                       <td>{{ formatPercent(container.cpuPercent) }}</td>
                       <td>
@@ -186,11 +194,11 @@
                   @for (env of orderedEnvironments(service); track env.id) {
                     <div class="env-pill" [class.active]="env.isActive">
                       <strong>{{ slotName(env) }}</strong>
-                      <p-tag [severity]="slotRoleSeverity(env)" [value]="slotRole(env)"></p-tag>
+                      <p-tag [severity]="slotRoleSeverity(env)" [styleClass]="slotRoleClass(env)" [value]="slotRole(env)"></p-tag>
                       <p-tag
                         [severity]="statusSeverity(env.status)"
                         [value]="statusLabel(env.status)"
-                        [styleClass]="isEnvPulsing(env.id) ? 'health-pulse' : ''"
+                        [styleClass]="environmentStatusClass(env.status, isEnvPulsing(env.id))"
                       ></p-tag>
                     </div>
                   }
@@ -246,8 +254,12 @@
                       <div>
                         <h3>{{ slotName(env) }}</h3>
                         <div class="env-head-tags">
-                          <p-tag [severity]="slotRoleSeverity(env)" [value]="slotRole(env)"></p-tag>
-                          <p-tag [severity]="containerStateSeverity(env.containerState)" [value]="env.containerState === 'running' ? 'Running' : 'Stopped'"></p-tag>
+                          <p-tag [severity]="slotRoleSeverity(env)" [styleClass]="slotRoleClass(env)" [value]="slotRole(env)"></p-tag>
+                          <p-tag
+                            [severity]="containerStateSeverity(env.containerState)"
+                            [styleClass]="containerStateClassName(env.containerState)"
+                            [value]="env.containerState === 'running' ? 'Running' : 'Stopped'"
+                          ></p-tag>
                         </div>
                       </div>
                       <button

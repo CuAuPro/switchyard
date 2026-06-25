@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, signal } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AvatarModule } from 'primeng/avatar';
@@ -12,6 +12,7 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { MenuModule } from 'primeng/menu';
 import { ProgressSpinner } from 'primeng/progressspinner';
+import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
 import { Toolbar } from 'primeng/toolbar';
@@ -25,6 +26,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { RealtimeService } from '../../core/services/realtime.service';
 import { RealtimeEvent } from '../../core/models/events.model';
 import { SnackbarService, SnackbarVariant } from '../../core/services/snackbar.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { appEnv } from '../../core/config/app-env';
 import { AppInitModalComponent } from '../../shared/components/app-init-modal/app-init-modal.component';
 import { MonacoYamlEditorComponent } from '../../shared/components/monaco-yaml-editor/monaco-yaml-editor.component';
@@ -35,6 +37,7 @@ import { ServiceMetadataModalComponent } from '../../shared/components/service-m
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     ReactiveFormsModule,
     AppInitModalComponent,
     AvatarModule,
@@ -47,6 +50,7 @@ import { ServiceMetadataModalComponent } from '../../shared/components/service-m
     MenuModule,
     MonacoYamlEditorComponent,
     ProgressSpinner,
+    SelectButton,
     ServiceMetadataModalComponent,
     Tag,
     Textarea,
@@ -106,10 +110,15 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       command: () => this.logout(),
     },
   ];
+  readonly themeOptions = [
+    { label: 'Light', value: 'light' as const },
+    { label: 'Dark', value: 'dark' as const },
+  ];
 
   constructor(
     private api: ApiService,
     public auth: AuthService,
+    public theme: ThemeService,
     private router: Router,
     private realtime: RealtimeService,
     private snackbar: SnackbarService,
@@ -530,6 +539,10 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     this.router.navigate(['/login']);
   }
 
+  setTheme(theme: 'light' | 'dark') {
+    this.theme.setTheme(theme);
+  }
+
   trackById(_index: number, svc: Service) {
     return svc.id;
   }
@@ -563,14 +576,30 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     return parts.slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'SY';
   }
 
-  slotRoleSeverity(env: ServiceEnvironment) {
-    return env.isActive ? 'success' : 'warn';
+  slotRoleSeverity(_env: ServiceEnvironment): 'secondary' {
+    return 'secondary';
   }
 
-  containerStateSeverity(state: 'running' | 'stopped' | 'missing') {
-    if (state === 'running') return 'success';
-    if (state === 'stopped') return 'warn';
-    return 'danger';
+  slotRoleClass(env: ServiceEnvironment) {
+    return env.isActive ? 'tag-slot-prod' : 'tag-slot-staging';
+  }
+
+  containerStateSeverity(_state: 'running' | 'stopped' | 'missing'): 'secondary' {
+    return 'secondary';
+  }
+
+  containerStateClassName(state: 'running' | 'stopped' | 'missing') {
+    if (state === 'running') return 'tag-state-running';
+    if (state === 'stopped') return 'tag-state-stopped';
+    return 'tag-state-missing';
+  }
+
+  environmentStatusClass(status: EnvironmentStatus, pulsing: boolean) {
+    const classes = [`tag-health-${status}`];
+    if (pulsing) {
+      classes.push('health-pulse');
+    }
+    return classes.join(' ');
   }
 
   openCreatePanel() {

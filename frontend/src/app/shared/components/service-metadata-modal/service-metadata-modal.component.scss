@@ -11,7 +11,7 @@
 .field-label {
   font-size: 0.85rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--app-text);
 }
 
 .fieldset-grid {
@@ -44,7 +44,7 @@
 .hint {
   margin: 0.75rem 0 0;
   font-size: 0.86rem;
-  color: #64748b;
+  color: var(--app-muted);
 }
 
 @media (max-width: 900px) {

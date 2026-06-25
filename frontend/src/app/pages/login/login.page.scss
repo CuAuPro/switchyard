@@ -1,18 +1,18 @@
 .login-brand-panel {
   background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(237, 242, 252, 0.92)),
-    linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(14, 165, 233, 0.08));
+    linear-gradient(145deg, color-mix(in srgb, var(--surface-bg) 92%, white 8%), color-mix(in srgb, var(--surface-bg) 86%, transparent 14%)),
+    linear-gradient(135deg, var(--accent-blue-soft), transparent);
 }
 
 .login-panel-kicker {
-  background: rgba(37, 99, 235, 0.08);
-  color: #1d4ed8;
+  background: var(--accent-blue-soft);
+  color: var(--accent-blue);
 }
 
 .login-card-head {
   .pi {
-    color: #2563eb;
-    background: rgba(37, 99, 235, 0.08);
+    color: var(--accent-blue);
+    background: var(--accent-blue-soft);
   }
 }
 

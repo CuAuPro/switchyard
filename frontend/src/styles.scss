@@ -2,11 +2,121 @@
 
 :root {
   font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif;
-  background:
+  --app-text: #0f172a;
+  --app-muted: #64748b;
+  --app-link: #1d4ed8;
+  --surface-bg: rgba(255, 255, 255, 0.88);
+  --surface-border: rgba(148, 163, 184, 0.22);
+  --surface-shadow: 0 22px 60px rgba(15, 23, 42, 0.08);
+  --panel-soft-bg: rgba(248, 250, 252, 0.82);
+  --tile-bg: linear-gradient(180deg, rgba(248, 250, 252, 0.96), rgba(241, 245, 249, 0.92));
+  --input-bg: rgba(255, 255, 255, 0.94);
+  --input-border: rgba(148, 163, 184, 0.24);
+  --input-text: #0f172a;
+  --avatar-bg: #e2e8f0;
+  --avatar-text: #0f172a;
+  --accent-blue: #2563eb;
+  --accent-blue-soft: rgba(37, 99, 235, 0.08);
+  --control-open: #22c55e;
+  --control-open-ring: rgba(34, 197, 94, 0.14);
+  --control-warn: #f59e0b;
+  --control-warn-ring: rgba(245, 158, 11, 0.14);
+  --control-error: #ef4444;
+  --control-error-ring: rgba(239, 68, 68, 0.14);
+  --tag-prod-bg: #dcfce7;
+  --tag-prod-text: #166534;
+  --tag-prod-border: rgba(34, 197, 94, 0.32);
+  --tag-staging-bg: #dbeafe;
+  --tag-staging-text: #1d4ed8;
+  --tag-staging-border: rgba(37, 99, 235, 0.28);
+  --tag-running-bg: #dcfce7;
+  --tag-running-text: #166534;
+  --tag-running-border: rgba(34, 197, 94, 0.3);
+  --tag-stopped-bg: #fef3c7;
+  --tag-stopped-text: #b45309;
+  --tag-stopped-border: rgba(245, 158, 11, 0.3);
+  --tag-missing-bg: #fee2e2;
+  --tag-missing-text: #b91c1c;
+  --tag-missing-border: rgba(239, 68, 68, 0.28);
+  --tag-healthy-bg: #dcfce7;
+  --tag-healthy-text: #166534;
+  --tag-healthy-border: rgba(34, 197, 94, 0.3);
+  --tag-degraded-bg: #fef3c7;
+  --tag-degraded-text: #b45309;
+  --tag-degraded-border: rgba(245, 158, 11, 0.3);
+  --tag-unhealthy-bg: #fee2e2;
+  --tag-unhealthy-text: #b91c1c;
+  --tag-unhealthy-border: rgba(239, 68, 68, 0.28);
+  --tag-draining-bg: #ede9fe;
+  --tag-draining-text: #6d28d9;
+  --tag-draining-border: rgba(109, 40, 217, 0.26);
+  --tag-unknown-bg: #e2e8f0;
+  --tag-unknown-text: #334155;
+  --tag-unknown-border: rgba(100, 116, 139, 0.22);
+  --app-background:
     radial-gradient(circle at top left, rgba(89, 107, 255, 0.22), transparent 35%),
     radial-gradient(circle at top right, rgba(18, 184, 134, 0.14), transparent 30%),
     linear-gradient(180deg, #f3f6fb 0%, #e9edf5 100%);
-  color: #0f172a;
+  background: var(--app-background);
+  color: var(--app-text);
+}
+
+:root[data-theme='dark'] {
+  --app-text: #e5edf7;
+  --app-muted: #94a3b8;
+  --app-link: #8ab4ff;
+  --surface-bg: rgba(15, 23, 42, 0.86);
+  --surface-border: rgba(71, 85, 105, 0.42);
+  --surface-shadow: 0 24px 70px rgba(2, 6, 23, 0.58);
+  --panel-soft-bg: rgba(30, 41, 59, 0.84);
+  --tile-bg: linear-gradient(180deg, rgba(30, 41, 59, 0.94), rgba(15, 23, 42, 0.92));
+  --input-bg: rgba(15, 23, 42, 0.9);
+  --input-border: rgba(71, 85, 105, 0.5);
+  --input-text: #e5edf7;
+  --avatar-bg: rgba(51, 65, 85, 0.95);
+  --avatar-text: #f8fafc;
+  --accent-blue: #8ab4ff;
+  --accent-blue-soft: rgba(96, 165, 250, 0.18);
+  --control-open: #4ade80;
+  --control-open-ring: rgba(74, 222, 128, 0.18);
+  --control-warn: #fbbf24;
+  --control-warn-ring: rgba(251, 191, 36, 0.18);
+  --control-error: #f87171;
+  --control-error-ring: rgba(248, 113, 113, 0.18);
+  --tag-prod-bg: rgba(34, 197, 94, 0.18);
+  --tag-prod-text: #bbf7d0;
+  --tag-prod-border: rgba(74, 222, 128, 0.36);
+  --tag-staging-bg: rgba(59, 130, 246, 0.18);
+  --tag-staging-text: #bfdbfe;
+  --tag-staging-border: rgba(96, 165, 250, 0.34);
+  --tag-running-bg: rgba(34, 197, 94, 0.16);
+  --tag-running-text: #bbf7d0;
+  --tag-running-border: rgba(74, 222, 128, 0.34);
+  --tag-stopped-bg: rgba(245, 158, 11, 0.18);
+  --tag-stopped-text: #fde68a;
+  --tag-stopped-border: rgba(251, 191, 36, 0.34);
+  --tag-missing-bg: rgba(239, 68, 68, 0.18);
+  --tag-missing-text: #fecaca;
+  --tag-missing-border: rgba(248, 113, 113, 0.32);
+  --tag-healthy-bg: rgba(34, 197, 94, 0.16);
+  --tag-healthy-text: #bbf7d0;
+  --tag-healthy-border: rgba(74, 222, 128, 0.32);
+  --tag-degraded-bg: rgba(245, 158, 11, 0.18);
+  --tag-degraded-text: #fde68a;
+  --tag-degraded-border: rgba(251, 191, 36, 0.32);
+  --tag-unhealthy-bg: rgba(239, 68, 68, 0.18);
+  --tag-unhealthy-text: #fecaca;
+  --tag-unhealthy-border: rgba(248, 113, 113, 0.32);
+  --tag-draining-bg: rgba(139, 92, 246, 0.18);
+  --tag-draining-text: #ddd6fe;
+  --tag-draining-border: rgba(167, 139, 250, 0.3);
+  --tag-unknown-bg: rgba(71, 85, 105, 0.46);
+  --tag-unknown-text: #dbe4ef;
+  --tag-unknown-border: rgba(148, 163, 184, 0.28);
+  --app-background:
+    radial-gradient(circle at top left, rgba(30, 64, 175, 0.28), transparent 38%),
+    radial-gradient(circle at top right, rgba(8, 145, 178, 0.18), transparent 32%),
+    linear-gradient(180deg, #020617 0%, #0f172a 55%, #111827 100%);
 }
 
 *,
@@ -18,8 +128,8 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: inherit;
-  color: inherit;
+  background: var(--app-background);
+  color: var(--app-text);
 }
 
 button:disabled {
@@ -28,7 +138,7 @@ button:disabled {
 }
 
 a {
-  color: #1d4ed8;
+  color: var(--app-link);
 }
 
 code {
@@ -36,7 +146,10 @@ code {
 }
 
 .surface-card {
-  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.08);
+  background: var(--surface-bg);
+  border: 1px solid var(--surface-border);
+  box-shadow: var(--surface-shadow);
+  color: var(--app-text);
 }
 
 .auth-shell {
@@ -46,13 +159,13 @@ code {
   gap: 2rem;
   align-items: center;
   padding: clamp(2rem, 5vw, 6rem);
-  color: #0f172a;
+  color: var(--app-text);
 }
 
 .auth-brand-panel {
   padding: clamp(2rem, 5vw, 3rem);
   border-radius: 1.75rem;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border: 1px solid var(--surface-border);
 
   h1 {
     font-size: clamp(2.8rem, 5vw, 4.25rem);
@@ -64,6 +177,7 @@ code {
     margin: 0;
     max-width: 42rem;
     color: #334155;
+    color: var(--app-muted);
     line-height: 1.6;
   }
 }
@@ -88,8 +202,8 @@ code {
     gap: 0.3rem;
     padding: 1rem 1.1rem;
     border-radius: 1rem;
-    background: rgba(255, 255, 255, 0.64);
-    border: 1px solid rgba(148, 163, 184, 0.2);
+    background: color-mix(in srgb, var(--surface-bg) 82%, transparent 18%);
+    border: 1px solid var(--surface-border);
   }
 }
 
@@ -116,7 +230,7 @@ code {
 
   p {
     margin: 0.3rem 0 0;
-    color: #64748b;
+    color: var(--app-muted);
   }
 }
 
@@ -134,12 +248,6 @@ code {
   }
 }
 
-.auth-footer-note {
-  margin: 0;
-  font-size: 0.88rem;
-  color: #64748b;
-}
-
 .app-dialog-head {
   display: grid;
   gap: 0.35rem;
@@ -149,7 +257,7 @@ code {
     text-transform: uppercase;
     letter-spacing: 0.16em;
     font-size: 0.72rem;
-    color: #64748b;
+    color: var(--app-muted);
   }
 
   h2,
@@ -159,7 +267,7 @@ code {
 
   p {
     margin: 0;
-    color: #64748b;
+    color: var(--app-muted);
   }
 }
 
@@ -182,6 +290,50 @@ code {
   app-monaco-yaml-editor {
     width: 100%;
   }
+}
+
+:root ::ng-deep .p-card,
+:root ::ng-deep .p-toolbar,
+:root ::ng-deep .p-dialog,
+:root ::ng-deep .p-fieldset,
+:root ::ng-deep .p-menu {
+  background: var(--surface-bg);
+  border-color: var(--surface-border);
+  color: var(--app-text);
+}
+
+:root ::ng-deep .p-dialog .p-dialog-header,
+:root ::ng-deep .p-dialog .p-dialog-content,
+:root ::ng-deep .p-dialog .p-dialog-footer,
+:root ::ng-deep .p-card .p-card-body,
+:root ::ng-deep .p-fieldset .p-fieldset-content,
+:root ::ng-deep .p-menu .p-menu-list {
+  background: transparent;
+  color: var(--app-text);
+}
+
+:root ::ng-deep .p-inputtext,
+:root ::ng-deep .p-inputtextarea,
+:root ::ng-deep .p-password-input {
+  background: var(--input-bg);
+  border-color: var(--input-border);
+  color: var(--input-text);
+}
+
+:root ::ng-deep .p-inputtext::placeholder,
+:root ::ng-deep .p-inputtextarea::placeholder,
+:root ::ng-deep .p-password-input::placeholder {
+  color: var(--app-muted);
+}
+
+:root ::ng-deep .p-selectbutton .p-togglebutton {
+  border-color: var(--surface-border);
+}
+
+:root[data-theme='dark'] ::ng-deep .p-selectbutton .p-togglebutton,
+:root[data-theme='dark'] ::ng-deep .p-button.p-button-secondary.p-button-text,
+:root[data-theme='dark'] ::ng-deep .p-button.p-button-secondary.p-button-outlined {
+  color: var(--app-text);
 }
 
 @media (max-width: 900px) {

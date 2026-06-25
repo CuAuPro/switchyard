@@ -4,6 +4,7 @@ import { Message } from 'primeng/message';
 
 import { AuthService } from './core/services/auth.service';
 import { SetupService } from './core/services/setup.service';
+import { ThemeService } from './core/services/theme.service';
 import { SnackbarContainerComponent } from './shared/components/snackbar-container/snackbar-container.component';
 
 @Component({
@@ -17,6 +18,7 @@ export class AppComponent implements OnInit {
   constructor(
     private auth: AuthService,
     public setup: SetupService,
+    readonly theme: ThemeService,
   ) {}
 
   ngOnInit() {
