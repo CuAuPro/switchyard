@@ -319,10 +319,6 @@
                         }
                       </dd>
                     </div>
-                    <div>
-                      <dt>Runtime</dt>
-                      <dd>{{ runtimeKindLabel(env.runtimeKind) }}</dd>
-                    </div>
                     <div class="image-project-block route-block">
                       <dt>Image / Project</dt>
                       <dd>{{ env.runtimeKind === 'docker-compose' ? (env.composeProjectName || 'auto-generated') : (env.dockerImage || 'not set') }}</dd>
