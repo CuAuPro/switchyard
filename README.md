@@ -73,7 +73,15 @@ For full local development (build/test/edit backend + frontend), use:
 ./scripts/init-local.sh
 ```
 
-This script installs dependencies, creates `backend/.env` with host-local overrides when missing, runs the backend bootstrap step, ensures Docker network setup, starts the shared Caddy service from `docker-compose.yml`, and syncs the generated router config through bootstrap.
+This script installs dependencies, uses the single root `.env`, temporarily overrides the backend runtime to target local host services, starts the shared Caddy service from `docker-compose.yml`, and syncs the generated router config through bootstrap.
+
+For host-local backend development with the single root `.env`, these are the important values:
+
+```env
+CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200
+CADDY_ADMIN_URL=http://localhost:2019
+ROUTER_TARGET_HOST=http://localhost
+```
 
 For local Docker-based testing where Caddy and the managed app both run in containers, these values are a good starting point in root `.env`:
 

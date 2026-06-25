@@ -23,12 +23,11 @@ Switchyard backend is an Express API that manages slot-based deployments, contai
 - API docs: `/docs` (enabled only when `ENABLE_API_DOCS=true`)
 
 ## Environment Model
-- Root `.env` is the canonical shared template for Docker Compose and server-style runs.
-- `backend/.env` is only for host-local backend runs outside Docker.
-- `scripts/init-local.sh` creates `backend/.env` automatically when it is missing and starts Caddy from the root `docker-compose.yml`.
+- Root `.env` is the canonical shared template for Docker Compose and host-local backend runs.
+- `scripts/init-local.sh` uses the single root `.env`, applies host-local backend overrides in-process, and starts Caddy from the root `docker-compose.yml`.
 
 ## Environment Variable Reference
-Use `.env.example` as the base shared template, then apply host-local overrides in `backend/.env` only when running the backend directly on your machine.
+Use `.env.example` as the base shared template. For direct host-local backend runs, set the routing values in root `.env` to the host-local variants shown below.
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
@@ -59,7 +58,7 @@ pnpm exec prisma migrate dev --name init
 pnpm run dev
 ```
 
-For direct host-local backend runs, `backend/.env` should include:
+For direct host-local backend runs, root `.env` should use:
 - `CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200`
 - `CADDY_ADMIN_URL=http://localhost:2019`
 - `ROUTER_TARGET_HOST=http://localhost`

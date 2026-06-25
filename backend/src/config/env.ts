@@ -1,6 +1,15 @@
 import dotenv from 'dotenv';
+import { existsSync } from 'fs';
+import path from 'path';
 
-dotenv.config();
+const cwdEnvPath = path.resolve(process.cwd(), '.env');
+const rootEnvPath = path.resolve(process.cwd(), '..', '.env');
+
+if (existsSync(cwdEnvPath)) {
+  dotenv.config({ path: cwdEnvPath });
+} else if (existsSync(rootEnvPath)) {
+  dotenv.config({ path: rootEnvPath });
+}
 
 const parseBoolean = (value: string | undefined, fallback: boolean) => {
   if (typeof value === 'string') {

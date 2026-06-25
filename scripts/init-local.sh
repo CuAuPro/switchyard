@@ -43,32 +43,10 @@ echo "Installing backend dependencies"
 cd "$ROOT/backend"
 pnpm install
 approve_builds_if_interactive
-if [ ! -f "$ROOT/backend/.env" ]; then
-  echo "Creating backend/.env with host-local overrides"
-  cat > "$ROOT/backend/.env" <<EOF
-DATABASE_URL=${DATABASE_URL:-file:./switchyard.db}
-JWT_SECRET=${JWT_SECRET:-dev-secret-change-me}
-JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-1h}
-ROUTER_DOMAIN=${ROUTER_DOMAIN:-switchyard.localhost}
-ROUTER_CONSOLE_SUBDOMAIN=${ROUTER_CONSOLE_SUBDOMAIN:-console}
-CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200
-CADDY_ADMIN_URL=http://localhost:2019
-CADDY_TLS_CERT_FILE=${CADDY_TLS_CERT_FILE:-}
-CADDY_TLS_KEY_FILE=${CADDY_TLS_KEY_FILE:-}
-ROUTER_TARGET_HOST=http://localhost
-DOCKER_AUTOSTART=${DOCKER_AUTOSTART:-true}
-DOCKER_NETWORK=${DOCKER_NETWORK:-switchyard-net}
-HEALTH_CHECK_INTERVAL_MS=${HEALTH_CHECK_INTERVAL_MS:-30000}
-HEALTH_USE_CONTAINER_TARGETS=false
-PORT_RANGE_START=${PORT_RANGE_START:-4100}
-PORT_RANGE_END=${PORT_RANGE_END:-4700}
-EOF
-fi
-
-set -a
-# shellcheck disable=SC1091
-source "$ROOT/backend/.env"
-set +a
+export CONSOLE_TARGET_ORIGIN="${CONSOLE_TARGET_ORIGIN_LOCAL:-http://host.docker.internal:4200}"
+export CADDY_ADMIN_URL="${CADDY_ADMIN_URL_LOCAL:-http://localhost:2019}"
+export ROUTER_TARGET_HOST="${ROUTER_TARGET_HOST_LOCAL:-http://localhost}"
+export HEALTH_USE_CONTAINER_TARGETS=false
 
 NETWORK_NAME="${DOCKER_NETWORK:-switchyard-net}"
 
