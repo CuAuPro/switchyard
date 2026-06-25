@@ -18,6 +18,14 @@ const parseBoolean = (value: string | undefined, fallback: boolean) => {
   return fallback;
 };
 
+const isContainerRuntime = existsSync('/.dockerenv');
+const resolveLocalOverride = (key: string) => {
+  if (isContainerRuntime) {
+    return process.env[key];
+  }
+  return process.env[`${key}_LOCAL`] ?? process.env[key];
+};
+
 const routerContainerDefault = Boolean(process.env.DOCKER_NETWORK && process.env.DOCKER_NETWORK.length > 0);
 const healthUseContainerTargets = parseBoolean(
   process.env.HEALTH_USE_CONTAINER_TARGETS,
@@ -26,22 +34,22 @@ const healthUseContainerTargets = parseBoolean(
 
 export const env = {
   port: 4201,
-  databaseUrl: process.env.DATABASE_URL ?? 'file:./switchyard.db',
+  databaseUrl: resolveLocalOverride('DATABASE_URL') ?? 'file:./switchyard.db',
   jwtSecret: process.env.JWT_SECRET ?? 'dev-secret-change-me',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '1h',
   healthCheckIntervalMs: Number(process.env.HEALTH_CHECK_INTERVAL_MS ?? 30000),
-  caddyAdminUrl: process.env.CADDY_ADMIN_URL ?? '',
+  caddyAdminUrl: resolveLocalOverride('CADDY_ADMIN_URL') ?? '',
   caddyTlsCertFile: process.env.CADDY_TLS_CERT_FILE?.trim() ?? '',
   caddyTlsKeyFile: process.env.CADDY_TLS_KEY_FILE?.trim() ?? '',
   dockerAutostart: parseBoolean(process.env.DOCKER_AUTOSTART, true),
   dockerNetwork: process.env.DOCKER_NETWORK ?? '',
-  routerTargetHost: (process.env.ROUTER_TARGET_HOST ?? 'http://localhost').replace(/\/$/, ''),
+  routerTargetHost: (resolveLocalOverride('ROUTER_TARGET_HOST') ?? 'http://localhost').replace(/\/$/, ''),
   routerDomain: (process.env.ROUTER_DOMAIN ?? 'switchyard.localhost').replace(/^\./, ''),
   healthUseContainerTargets,
   portRangeStart: Number(process.env.PORT_RANGE_START ?? 4100),
   portRangeEnd: Number(process.env.PORT_RANGE_END ?? 4700),
   consoleSubdomain: (process.env.ROUTER_CONSOLE_SUBDOMAIN ?? 'console').trim(),
-  consoleTargetOrigin: (process.env.CONSOLE_TARGET_ORIGIN ?? 'http://frontend:80').replace(/\/$/, ''),
+  consoleTargetOrigin: (resolveLocalOverride('CONSOLE_TARGET_ORIGIN') ?? 'http://frontend:80').replace(/\/$/, ''),
 };
 
 export type Role = 'viewer' | 'operator' | 'admin';

@@ -81,13 +81,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\init-local.ps1
 
 This script installs dependencies, uses the single root `.env`, temporarily overrides the backend runtime to target local host services, starts the shared Caddy service from `docker-compose.yml`, and syncs the generated router config through bootstrap.
 
-For host-local backend development with the single root `.env`, these are the important values:
+For host-local backend development with the single root `.env`, set these `*_LOCAL` values:
 
 ```env
-DATABASE_URL=file:./switchyard.db
-CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200
-CADDY_ADMIN_URL=http://localhost:2019
-ROUTER_TARGET_HOST=http://localhost
+DATABASE_URL_LOCAL=file:./switchyard.db
+CONSOLE_TARGET_ORIGIN_LOCAL=http://host.docker.internal:4200
+CADDY_ADMIN_URL_LOCAL=http://localhost:2019
+ROUTER_TARGET_HOST_LOCAL=http://localhost
 ```
 
 For local Docker-based testing where Caddy and the managed app both run in containers, these values are a good starting point in root `.env`:

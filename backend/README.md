@@ -27,7 +27,7 @@ Switchyard backend is an Express API that manages slot-based deployments, contai
 - `scripts/init-local.sh` uses the single root `.env`, applies host-local backend overrides in-process, and starts Caddy from the root `docker-compose.yml`.
 
 ## Environment Variable Reference
-Use `.env.example` as the base shared template. For direct host-local backend runs, set the routing values in root `.env` to the host-local variants shown below.
+Use `.env.example` as the base shared template. For direct host-local backend runs, set the `*_LOCAL` values in root `.env` to the host-local variants shown below.
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
@@ -59,10 +59,10 @@ pnpm run dev
 ```
 
 For direct host-local backend runs, root `.env` should use:
-- `DATABASE_URL=file:./switchyard.db`
-- `CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200`
-- `CADDY_ADMIN_URL=http://localhost:2019`
-- `ROUTER_TARGET_HOST=http://localhost`
+- `DATABASE_URL_LOCAL=file:./switchyard.db`
+- `CONSOLE_TARGET_ORIGIN_LOCAL=http://host.docker.internal:4200`
+- `CADDY_ADMIN_URL_LOCAL=http://localhost:2019`
+- `ROUTER_TARGET_HOST_LOCAL=http://localhost`
 
 Then open the frontend console and complete the first-run setup screen to create the initial admin account.
 
