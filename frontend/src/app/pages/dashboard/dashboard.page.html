@@ -170,16 +170,11 @@
               </label>
             } @else {
               <label>
-                Compose file path
-                <input formControlName="composeFile" placeholder="C:\apps\my-app\compose.yml" />
-              </label>
-              <label>
-                Ingress service name
-                <input formControlName="composeService" placeholder="caddy or web" />
-              </label>
-              <label>
-                Compose project name (optional)
-                <input formControlName="composeProjectName" placeholder="Defaults per slot" />
+                Compose command
+                <input
+                  formControlName="composeCommand"
+                  placeholder='docker compose -f "C:\apps\my-app\compose.yml" -p my-app up -d caddy'
+                />
               </label>
             }
             <label>
@@ -383,16 +378,8 @@
                         </label>
                       } @else {
                         <label>
-                          Compose file path
-                          <input formControlName="composeFile" [readonly]="!canEdit(env) || !isOperator()" />
-                        </label>
-                        <label>
-                          Ingress service name
-                          <input formControlName="composeService" [readonly]="!canEdit(env) || !isOperator()" />
-                        </label>
-                        <label>
-                          Compose project name
-                          <input formControlName="composeProjectName" [readonly]="!canEdit(env) || !isOperator()" />
+                          Compose command
+                          <input formControlName="composeCommand" [readonly]="!canEdit(env) || !isOperator()" />
                         </label>
                       }
                       <label>

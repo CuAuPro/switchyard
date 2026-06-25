@@ -11,6 +11,7 @@ export const ServiceEnvironmentSchema = registry.register(
       runtimeKind: z.enum(['docker', 'docker-compose']).optional(),
       targetUrl: z.string().url(),
       dockerImage: z.string().nullable().optional(),
+      composeCommand: z.string().nullable().optional(),
       composeFile: z.string().nullable().optional(),
       composeService: z.string().nullable().optional(),
       composeProjectName: z.string().nullable().optional(),

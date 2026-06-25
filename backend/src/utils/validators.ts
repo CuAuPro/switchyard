@@ -19,6 +19,7 @@ const envVarsField = z.record(z.string(), z.string());
 const registryField = z.string().trim().min(1);
 const runtimeKindField = z.enum(['docker', 'docker-compose']);
 const composeFileField = z.string().trim().min(1);
+const composeCommandField = z.string().trim().min(1);
 const composeServiceField = z.string().trim().min(1);
 const composeProjectNameField = z.string().trim().min(1);
 const environmentConfigSchema = z
@@ -26,6 +27,7 @@ const environmentConfigSchema = z
     label: z.string().min(2),
     runtimeKind: runtimeKindField.optional(),
     dockerImage: z.string().min(3).optional(),
+    composeCommand: composeCommandField.optional(),
     composeFile: composeFileField.optional(),
     composeService: composeServiceField.optional(),
     composeProjectName: composeProjectNameField.optional(),
@@ -46,14 +48,14 @@ const environmentConfigSchema = z
       return;
     }
 
-    if (!env.composeFile) {
+    if (!env.composeCommand && !env.composeFile) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'composeFile is required when runtimeKind is docker-compose',
-        path: ['composeFile'],
+        message: 'composeCommand is required when runtimeKind is docker-compose',
+        path: ['composeCommand'],
       });
     }
-    if (!env.composeService) {
+    if (!env.composeCommand && !env.composeService) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'composeService is required when runtimeKind is docker-compose',

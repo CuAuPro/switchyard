@@ -10,6 +10,7 @@ export type ServiceEnvironment = {
     runtimeKind?: 'docker' | 'docker-compose';
     targetUrl: string;
     dockerImage?: string | null;
+    composeCommand?: string | null;
     composeFile?: string | null;
     composeService?: string | null;
     composeProjectName?: string | null;
@@ -130,6 +131,7 @@ export type CreateServiceRequest = {
         label: string;
         runtimeKind?: 'docker' | 'docker-compose';
         dockerImage?: string;
+        composeCommand?: string;
         composeFile?: string;
         composeService?: string;
         composeProjectName?: string;
@@ -155,6 +157,7 @@ export type UpdateServiceRequest = {
         label: string;
         runtimeKind?: 'docker' | 'docker-compose';
         dockerImage?: string;
+        composeCommand?: string;
         composeFile?: string;
         composeService?: string;
         composeProjectName?: string;
