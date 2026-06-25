@@ -165,7 +165,10 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       envVarsText,
     } =
       this.createServiceForm.getRawValue();
-    const normalizedName = this.normalizeServiceName(name);
+    const normalizedName =
+      runtimeKind === 'docker-compose'
+        ? this.buildComposeRecordName(composeProjectName, name)
+        : this.normalizeServiceName(name);
     this.createServiceForm.get('name')?.patchValue(normalizedName, { emitEvent: false });
     const appPortNum = this.normalizeOptionalPort(appPort);
     const parsedEnvVars = this.parseEnvVarsText(envVarsText);
@@ -802,6 +805,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
   onCreateRuntimeChange() {
     this.syncRuntimePortValue(this.createServiceForm, this.createServiceForm.get('runtimeKind')?.value as RuntimeKind);
     this.syncComposeExample(this.createServiceForm);
+    this.syncComposeRecordName();
   }
 
   onCreateNameInput() {
@@ -813,6 +817,10 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       nameControl.patchValue(normalized, { emitEvent: false });
     }
     this.syncComposeExample(this.createServiceForm, previousValue);
+  }
+
+  onCreateComposeIdentityChange() {
+    this.syncComposeRecordName();
   }
 
   onEnvRuntimeChange(environmentId: string, serviceName: string) {
@@ -1062,6 +1070,26 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     if (!composeYaml || composeYaml === previousSampleYaml || composeYaml === currentSampleYaml) {
       composeYamlControl.patchValue(this.buildSampleComposeYaml(image, currentPrimaryName), { emitEvent: false });
     }
+  }
+
+  private syncComposeRecordName() {
+    const runtimeKind = this.createServiceForm.get('runtimeKind')?.value as RuntimeKind | undefined;
+    if (runtimeKind !== 'docker-compose') return;
+    const nameControl = this.createServiceForm.get('name');
+    if (!nameControl) return;
+    const composeProjectName = String(this.createServiceForm.get('composeProjectName')?.value ?? '');
+    const nextName = this.buildComposeRecordName(composeProjectName, String(nameControl.value ?? ''));
+    if (nextName !== nameControl.value) {
+      nameControl.patchValue(nextName, { emitEvent: false });
+    }
+  }
+
+  private buildComposeRecordName(composeProjectName: string, fallbackName?: string) {
+    return (
+      this.normalizeServiceName(composeProjectName) ||
+      this.normalizeServiceName(fallbackName ?? '') ||
+      'compose-stack'
+    );
   }
 
   private buildSampleComposeYaml(image: string, primaryServiceName: string) {

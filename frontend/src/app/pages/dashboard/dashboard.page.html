@@ -129,10 +129,16 @@
                 <option value="docker-compose">Docker Compose project</option>
               </select>
             </label>
-            <label>
-              Service name
-              <input formControlName="name" placeholder="sample-api" (input)="onCreateNameInput()" />
-            </label>
+            @if (createServiceForm.get('runtimeKind')?.value === 'docker') {
+              <label>
+                Service name
+                <input formControlName="name" placeholder="sample-api" (input)="onCreateNameInput()" />
+              </label>
+            } @else {
+              <p class="inline-hint">
+                Public names come from the YAML service names. Switchyard uses the compose project name as its internal stack id.
+              </p>
+            }
             <label>
               Description
               <input formControlName="description" placeholder="Optional summary" />
@@ -151,7 +157,7 @@
             } @else {
               <label>
                 Compose project name (optional)
-                <input formControlName="composeProjectName" placeholder="my-app" />
+                <input formControlName="composeProjectName" placeholder="my-app" (input)="onCreateComposeIdentityChange()" />
               </label>
               <label>
                 docker-compose.yaml
