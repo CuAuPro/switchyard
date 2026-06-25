@@ -36,6 +36,8 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
   activityCollapse = signal(new Set<string>());
   serviceCollapse = signal(new Set<string>());
   healthPulse = signal(new Set<string>());
+  createMetaOpen = signal(false);
+  createRegistryOpen = signal(false);
   serviceForms = new Map<string, FormGroup>();
   envForms = new Map<string, FormGroup>();
   isOperator = signal(false);
@@ -77,7 +79,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       composeYaml: [''],
       composeService: [''],
       composeProjectName: [''],
-      appPort: [4000, [Validators.required, Validators.min(1), Validators.max(65535)]],
+      appPort: [4000 as number | '', [Validators.min(1), Validators.max(65535)]],
       healthEndpoint: [''],
       envVarsText: [''],
     });
@@ -161,7 +163,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       envVarsText,
     } =
       this.createServiceForm.getRawValue();
-    const appPortNum = Number(appPort);
+    const appPortNum = this.normalizeOptionalPort(appPort);
     const parsedEnvVars = this.parseEnvVarsText(envVarsText);
     if (!this.hasValidRegistryCredentials(registryUsername, registryPassword)) {
       this.setGlobalError('Provide both registry username and registry password, or leave both empty');
@@ -179,7 +181,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
           composeYaml: runtimeKind === 'docker-compose' ? composeYaml?.trim() || undefined : undefined,
           composeService: runtimeKind === 'docker-compose' ? composeService?.trim() || undefined : undefined,
           composeProjectName: runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
-          appPort: appPortNum,
+          appPort: runtimeKind === 'docker' ? (appPortNum ?? 4000) : appPortNum ?? undefined,
           weightPercent: 0,
           envVars: parsedEnvVars,
         },
@@ -190,7 +192,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
           composeYaml: runtimeKind === 'docker-compose' ? composeYaml?.trim() || undefined : undefined,
           composeService: runtimeKind === 'docker-compose' ? composeService?.trim() || undefined : undefined,
           composeProjectName: runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
-          appPort: appPortNum,
+          appPort: runtimeKind === 'docker' ? (appPortNum ?? 4000) : appPortNum ?? undefined,
           weightPercent: 100,
           envVars: parsedEnvVars,
         },
@@ -417,7 +419,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
             composeYaml: runtimeKind === 'docker-compose' ? composeYaml?.trim() || undefined : undefined,
             composeService: runtimeKind === 'docker-compose' ? composeService?.trim() || undefined : undefined,
             composeProjectName: runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
-            appPort: Number(appPort),
+            appPort: runtimeKind === 'docker' ? (this.normalizeOptionalPort(appPort) ?? 4000) : this.normalizeOptionalPort(appPort),
             envVars: parsedEnvVars,
           },
         ],
@@ -485,6 +487,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
   openCreatePanel() {
     if (!this.isOperator()) return;
     this.createPanelOpen.set(true);
+    this.onCreateRuntimeChange();
   }
 
   closeCreatePanel() {
@@ -737,7 +740,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
           composeYaml: [''],
           composeService: [''],
           composeProjectName: [''],
-          appPort: [4000, [Validators.required, Validators.min(1), Validators.max(65535)]],
+          appPort: [this.initialAppPortValue(env.runtimeKind, env.appPort), [Validators.min(1), Validators.max(65535)]],
           envVarsText: [''],
         }),
       );
@@ -749,7 +752,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
         composeYaml: env.composeYaml ?? '',
         composeService: env.composeService ?? '',
         composeProjectName: env.composeProjectName ?? '',
-        appPort: env.appPort ?? 4000,
+        appPort: this.initialAppPortValue(env.runtimeKind, env.appPort),
         envVarsText: this.formatEnvVars(env.envVars),
       },
       { emitEvent: false },
@@ -758,6 +761,16 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
 
   runtimeKindLabel(kind?: RuntimeKind) {
     return kind === 'docker-compose' ? 'docker compose' : 'docker';
+  }
+
+  onCreateRuntimeChange() {
+    this.syncRuntimePortValue(this.createServiceForm, this.createServiceForm.get('runtimeKind')?.value as RuntimeKind);
+  }
+
+  onEnvRuntimeChange(environmentId: string) {
+    const form = this.envForms.get(environmentId);
+    if (!form) return;
+    this.syncRuntimePortValue(form, form.get('runtimeKind')?.value as RuntimeKind);
   }
 
   private parseEnvVarsText(raw: string): Record<string, string> | undefined {
@@ -952,6 +965,30 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
       return '9000';
     }
     return '';
+  }
+
+  private normalizeOptionalPort(raw: unknown) {
+    if (raw === null || raw === undefined || raw === '') return undefined;
+    const parsed = Number(raw);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+  }
+
+  private initialAppPortValue(runtimeKind?: RuntimeKind, appPort?: number | null) {
+    if (typeof appPort === 'number') return appPort;
+    return runtimeKind === 'docker-compose' ? '' : 4000;
+  }
+
+  private syncRuntimePortValue(form: FormGroup, runtimeKind?: RuntimeKind) {
+    const appPortControl = form.get('appPort');
+    if (!appPortControl) return;
+    const currentPort = this.normalizeOptionalPort(appPortControl.value);
+    if (runtimeKind === 'docker-compose') {
+      appPortControl.patchValue('', { emitEvent: false });
+      return;
+    }
+    if (!currentPort) {
+      appPortControl.patchValue(4000, { emitEvent: false });
+    }
   }
 
   private slugify(value: string) {

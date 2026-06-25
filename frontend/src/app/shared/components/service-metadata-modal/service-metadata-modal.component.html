@@ -15,34 +15,40 @@
           Description
           <input formControlName="description" placeholder="Description shown in dashboard" />
         </label>
-        <label>
-          Repository URL
-          <input formControlName="repositoryUrl" placeholder="https://github.com/org/service" />
-        </label>
-        <label>
-          Health endpoint
-          <input formControlName="healthEndpoint" placeholder="/healthz or https://url/healthz" />
-        </label>
-        <label>
-          Image registry host
-          <input formControlName="registryHost" placeholder="docker.io or fra.ocir.io" />
-        </label>
-        <label>
-          Registry username
-          <input formControlName="registryUsername" placeholder="tenant/user" />
-        </label>
-        <label>
-          Registry password/token
-          <input
-            type="password"
-            formControlName="registryPassword"
-            placeholder="Leave empty to keep current password"
-            autocomplete="new-password"
-          />
-        </label>
-        <p class="hint" *ngIf="service?.registryPasswordSet">
-          A registry password is already saved. Enter a new value only if you want to rotate it.
-        </p>
+        <details class="field-group">
+          <summary>Optional metadata</summary>
+          <label>
+            Repository URL
+            <input formControlName="repositoryUrl" placeholder="https://github.com/org/service" />
+          </label>
+          <label>
+            Health endpoint
+            <input formControlName="healthEndpoint" placeholder="/healthz or https://url/healthz" />
+          </label>
+        </details>
+        <details class="field-group">
+          <summary>Registry credentials</summary>
+          <label>
+            Image registry host
+            <input formControlName="registryHost" placeholder="docker.io or fra.ocir.io" />
+          </label>
+          <label>
+            Registry username
+            <input formControlName="registryUsername" placeholder="tenant/user" />
+          </label>
+          <label>
+            Registry password/token
+            <input
+              type="password"
+              formControlName="registryPassword"
+              placeholder="Leave empty to keep current password"
+              autocomplete="new-password"
+            />
+          </label>
+          <p class="hint" *ngIf="service?.registryPasswordSet">
+            A registry password is already saved. Enter a new value only if you want to rotate it.
+          </p>
+        </details>
         <footer>
           <button type="button" class="ghost" (click)="close()">Cancel</button>
           <button type="submit" [disabled]="submitDisabled">{{ submitLabel }}</button>

@@ -78,6 +78,26 @@ form {
     }
   }
 
+  .field-group {
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 0.15rem 0.9rem 0.9rem;
+    background: rgba(255, 255, 255, 0.02);
+
+    summary {
+      cursor: pointer;
+      list-style: none;
+      padding: 0.8rem 0;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: rgba(226, 232, 240, 0.9);
+    }
+
+    summary::-webkit-details-marker {
+      display: none;
+    }
+  }
+
   footer {
     display: flex;
     justify-content: flex-end;

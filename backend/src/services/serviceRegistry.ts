@@ -292,6 +292,54 @@ const parseComposeYamlConfig = ({
   };
 };
 
+const inferComposeServicePort = (composeYaml: string, composeService: string) => {
+  const parsed = YAML.parse(composeYaml);
+  const services =
+    parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>).services
+      : undefined;
+  if (!services || typeof services !== 'object' || Array.isArray(services)) {
+    return undefined;
+  }
+  const serviceConfig = (services as Record<string, unknown>)[composeService];
+  if (!serviceConfig || typeof serviceConfig !== 'object' || Array.isArray(serviceConfig)) {
+    return undefined;
+  }
+
+  const record = serviceConfig as Record<string, unknown>;
+  const ports = Array.isArray(record.ports) ? record.ports : [];
+  for (const entry of ports) {
+    if (typeof entry === 'number' && Number.isInteger(entry) && entry > 0) {
+      return entry;
+    }
+    if (typeof entry === 'string') {
+      const parts = entry.split(':');
+      const candidate = parts[parts.length - 1]?.split('/')[0]?.trim();
+      if (candidate && /^\d+$/.test(candidate)) {
+        return Number(candidate);
+      }
+    }
+    if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+      const target = (entry as Record<string, unknown>).target;
+      if (typeof target === 'number' && Number.isInteger(target) && target > 0) {
+        return target;
+      }
+    }
+  }
+
+  const expose = Array.isArray(record.expose) ? record.expose : [];
+  for (const entry of expose) {
+    if (typeof entry === 'number' && Number.isInteger(entry) && entry > 0) {
+      return entry;
+    }
+    if (typeof entry === 'string' && /^\d+$/.test(entry.trim())) {
+      return Number(entry.trim());
+    }
+  }
+
+  return undefined;
+};
+
 const mergeMetadata = (
   metadata: Prisma.JsonValue | null | undefined,
   patch: Record<string, Prisma.JsonValue | undefined>,
@@ -354,7 +402,6 @@ const buildEnvRecord = async ({
   const existingMeta = parseMetadata(existing?.metadata);
   const { hostPort: existingHostPort, appPort: existingAppPort, envVars: existingEnvVars } = existingMeta;
   const hostPort = await reserveHostPort(existingHostPort, usedPorts);
-  const appPort = input.appPort ?? existingAppPort ?? 4000;
   const envVars = normalizeEnvVars(input.envVars) ?? existingEnvVars;
   const runtimeKind = normalizeRuntimeKind(input.runtimeKind ?? existingMeta.runtimeKind);
   const dockerImage = runtimeKind === 'docker' ? resolveDockerImage(input, existing?.dockerImage) : null;
@@ -370,6 +417,14 @@ const buildEnvRecord = async ({
             buildComposeProjectName(serviceName, label),
         })
       : undefined;
+  const inferredComposeAppPort =
+    runtimeKind === 'docker-compose' && composeConfig?.composeYaml && composeConfig.composeService
+      ? inferComposeServicePort(composeConfig.composeYaml, composeConfig.composeService)
+      : undefined;
+  const appPort =
+    runtimeKind === 'docker-compose'
+      ? input.appPort ?? inferredComposeAppPort ?? existingAppPort
+      : input.appPort ?? existingAppPort ?? 4000;
   if (runtimeKind === 'docker-compose' && !envConfig.dockerNetwork) {
     throw new HttpError(400, 'docker-compose mode requires DOCKER_NETWORK so Switchyard can route to the ingress container');
   }
@@ -379,6 +434,9 @@ const buildEnvRecord = async ({
   }
   if (runtimeKind === 'docker-compose' && (!composeConfig?.composeYaml || !composeConfig.composeService)) {
     throw new HttpError(400, `Environment ${label} requires docker-compose.yaml content and an ingress service`);
+  }
+  if (runtimeKind === 'docker-compose' && !appPort) {
+    throw new HttpError(400, `Environment ${label} requires APP_PORT or an inferable ingress port in docker-compose.yaml`);
   }
 
   const metadata = mergeMetadata(existing?.metadata, {

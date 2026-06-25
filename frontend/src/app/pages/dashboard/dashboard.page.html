@@ -134,25 +134,9 @@
               Description
               <input formControlName="description" placeholder="Optional summary" />
             </label>
-            <label>
-              Repository URL
-              <input formControlName="repositoryUrl" placeholder="https://github.com/org/repo" />
-            </label>
-            <label>
-              Image registry host (optional)
-              <input formControlName="registryHost" placeholder="docker.io or fra.ocir.io" />
-            </label>
-            <label>
-              Registry username (optional)
-              <input formControlName="registryUsername" placeholder="tenant/user" />
-            </label>
-            <label>
-              Registry password/token (optional)
-              <input type="password" formControlName="registryPassword" placeholder="Only needed for private images" />
-            </label>
-            <label>
+            <label class="select-field">
               Runtime
-              <select formControlName="runtimeKind">
+              <select formControlName="runtimeKind" (change)="onCreateRuntimeChange()">
                 <option value="docker">Docker container</option>
                 <option value="docker-compose">Docker Compose project</option>
               </select>
@@ -189,13 +173,42 @@
               </label>
             }
             <label>
-              APP_PORT on the ingress service
-              <input type="number" formControlName="appPort" />
+              {{ createServiceForm.get('runtimeKind')?.value === 'docker-compose' ? 'APP_PORT override (optional)' : 'APP_PORT on the ingress service' }}
+              <span class="field-hint" *ngIf="createServiceForm.get('runtimeKind')?.value === 'docker-compose'">
+                Optional when it can be inferred from the compose service `ports` or `expose`.
+              </span>
+              <input
+                type="number"
+                formControlName="appPort"
+                [placeholder]="createServiceForm.get('runtimeKind')?.value === 'docker-compose' ? 'Auto-detect from compose YAML' : '4000'"
+              />
             </label>
-            <label>
-              Health endpoint (optional)
-              <input formControlName="healthEndpoint" placeholder="/healthz or https://app/health" />
-            </label>
+            <details class="form-section" [open]="createMetaOpen()" (toggle)="createMetaOpen.set($any($event.target).open)">
+              <summary>Optional metadata</summary>
+              <label>
+                Repository URL
+                <input formControlName="repositoryUrl" placeholder="https://github.com/org/repo" />
+              </label>
+              <label>
+                Health endpoint (optional)
+                <input formControlName="healthEndpoint" placeholder="/healthz or https://app/health" />
+              </label>
+            </details>
+            <details class="form-section" [open]="createRegistryOpen()" (toggle)="createRegistryOpen.set($any($event.target).open)">
+              <summary>Registry credentials</summary>
+              <label>
+                Image registry host (optional)
+                <input formControlName="registryHost" placeholder="docker.io or fra.ocir.io" />
+              </label>
+              <label>
+                Registry username (optional)
+                <input formControlName="registryUsername" placeholder="tenant/user" />
+              </label>
+              <label>
+                Registry password/token (optional)
+                <input type="password" formControlName="registryPassword" placeholder="Only needed for private images" />
+              </label>
+            </details>
             <label>
               Extra env vars (optional)
               <textarea
@@ -369,9 +382,13 @@
                       [formGroup]="envForms.get(env.id)!"
                       (ngSubmit)="updateEnvironment(service, env)"
                     >
-                      <label>
+                      <label class="select-field">
                         Runtime
-                        <select formControlName="runtimeKind" [disabled]="!canEdit(env) || !isOperator()">
+                        <select
+                          formControlName="runtimeKind"
+                          [disabled]="!canEdit(env) || !isOperator()"
+                          (change)="onEnvRuntimeChange(env.id)"
+                        >
                           <option value="docker">Docker container</option>
                           <option value="docker-compose">Docker Compose project</option>
                         </select>
@@ -408,8 +425,16 @@
                         </label>
                       }
                       <label>
-                        APP_PORT (ingress target)
-                        <input type="number" formControlName="appPort" [readonly]="!canEdit(env) || !isOperator()" />
+                        {{ envForms.get(env.id)?.get('runtimeKind')?.value === 'docker-compose' ? 'APP_PORT override (optional)' : 'APP_PORT (ingress target)' }}
+                        <span class="field-hint" *ngIf="envForms.get(env.id)?.get('runtimeKind')?.value === 'docker-compose'">
+                          Optional when it can be inferred from the compose service `ports` or `expose`.
+                        </span>
+                        <input
+                          type="number"
+                          formControlName="appPort"
+                          [readonly]="!canEdit(env) || !isOperator()"
+                          [placeholder]="envForms.get(env.id)?.get('runtimeKind')?.value === 'docker-compose' ? 'Auto-detect from compose YAML' : '4000'"
+                        />
                       </label>
                       <label>
                         Extra env vars (KEY=VALUE per line)
