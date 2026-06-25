@@ -27,12 +27,7 @@
             "inlineStyleLanguage": "scss",
             "assets": [
               "src/favicon.ico",
-              "src/assets",
-              {
-                "glob": "**/*",
-                "input": "node_modules/monaco-editor/min/vs",
-                "output": "assets/monaco/vs"
-              }
+              "src/assets"
             ],
             "styles": [
               "src/styles.scss"
@@ -92,12 +87,7 @@
             "inlineStyleLanguage": "scss",
             "assets": [
               "src/favicon.ico",
-              "src/assets",
-              {
-                "glob": "**/*",
-                "input": "node_modules/monaco-editor/min/vs",
-                "output": "assets/monaco/vs"
-              }
+              "src/assets"
             ],
             "styles": [
               "src/styles.scss"

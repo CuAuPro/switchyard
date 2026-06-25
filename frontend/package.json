@@ -4,6 +4,10 @@
   "packageManager": "pnpm@10.22.0",
   "scripts": {
     "ng": "ng",
+    "monaco:sync": "node scripts/syncMonacoAssets.mjs",
+    "prestart": "pnpm monaco:sync",
+    "prebuild": "pnpm monaco:sync",
+    "prewatch": "pnpm monaco:sync",
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
