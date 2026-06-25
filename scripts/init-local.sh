@@ -12,28 +12,6 @@ if [ -f "$ROOT/.env" ]; then
   set +a
 fi
 
-if [ ! -f "$ROOT/backend/.env" ]; then
-  echo "Creating backend/.env with host-local overrides"
-  cat > "$ROOT/backend/.env" <<EOF
-DATABASE_URL=${DATABASE_URL:-file:./switchyard.db}
-JWT_SECRET=${JWT_SECRET:-dev-secret-change-me}
-JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-1h}
-ROUTER_DOMAIN=${ROUTER_DOMAIN:-switchyard.localhost}
-ROUTER_CONSOLE_SUBDOMAIN=${ROUTER_CONSOLE_SUBDOMAIN:-console}
-CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200
-CADDY_ADMIN_URL=http://localhost:2019
-CADDY_TLS_CERT_FILE=${CADDY_TLS_CERT_FILE:-}
-CADDY_TLS_KEY_FILE=${CADDY_TLS_KEY_FILE:-}
-ROUTER_TARGET_HOST=http://localhost
-DOCKER_AUTOSTART=${DOCKER_AUTOSTART:-true}
-DOCKER_NETWORK=${DOCKER_NETWORK:-switchyard-net}
-HEALTH_CHECK_INTERVAL_MS=${HEALTH_CHECK_INTERVAL_MS:-30000}
-HEALTH_USE_CONTAINER_TARGETS=false
-PORT_RANGE_START=${PORT_RANGE_START:-4100}
-PORT_RANGE_END=${PORT_RANGE_END:-4700}
-EOF
-fi
-
 approve_builds_if_interactive() {
   if [ -t 0 ]; then
     pnpm approve-builds || true
@@ -68,6 +46,10 @@ echo "Installing backend dependencies"
 cd "$ROOT/backend"
 pnpm install
 approve_builds_if_interactive
+if [ ! -f "$ROOT/backend/.env" ]; then
+  echo "Creating backend/.env with host-local overrides"
+  pnpm run env:local
+fi
 echo "Rebuilding backend native/tooling dependencies"
 pnpm rebuild better-sqlite3 @prisma/engines prisma
 echo "Regenerating Prisma client"

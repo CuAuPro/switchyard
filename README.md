@@ -84,6 +84,14 @@ pnpm run env:local
 pnpm run env:local -- --force
 ```
 
+For local Docker-based testing where Caddy and the managed app both run in containers, these values are a good starting point in root `.env`:
+
+```env
+CONSOLE_TARGET_ORIGIN=http://frontend:80
+CADDY_ADMIN_URL=http://caddy:2019
+ROUTER_TARGET_HOST=http://host.docker.internal
+```
+
 For prebuilt production images, run `scripts/init.sh` first; it runs the backend bootstrap step before the stack comes up.
 
 ## Compose Files

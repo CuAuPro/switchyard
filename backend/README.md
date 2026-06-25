@@ -55,25 +55,16 @@ Use `.env.example` as the base shared template, then apply host-local overrides 
 ## Local Run
 ```bash
 cd backend
-# create backend/.env with the host-local values below
-# DATABASE_URL=file:./switchyard.db
-# JWT_SECRET=dev-secret-change-me
-# JWT_EXPIRES_IN=1h
-# ROUTER_DOMAIN=switchyard.localhost
-# ROUTER_CONSOLE_SUBDOMAIN=console
-# CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200
-# CADDY_ADMIN_URL=http://localhost:2019
-# ROUTER_TARGET_HOST=http://localhost
-# DOCKER_AUTOSTART=true
-# DOCKER_NETWORK=switchyard-net
-# HEALTH_CHECK_INTERVAL_MS=30000
-# HEALTH_USE_CONTAINER_TARGETS=false
-# PORT_RANGE_START=4100
-# PORT_RANGE_END=4700
+pnpm run env:local
 pnpm install
 pnpm exec prisma migrate dev --name init
 pnpm run dev
 ```
+
+`pnpm run env:local` writes a host-local `backend/.env` with:
+- `CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200`
+- `CADDY_ADMIN_URL=http://localhost:2019`
+- `ROUTER_TARGET_HOST=http://localhost`
 
 Then open the frontend console and complete the first-run setup screen to create the initial admin account.
 
