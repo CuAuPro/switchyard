@@ -23,10 +23,20 @@
 .field-grid,
 .fieldset-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 1rem;
 }
 
-.compose-editor {
-  min-height: 18rem;
+.field-span-full {
+  grid-column: 1 / -1;
+}
+
+.editor-stack {
+  display: grid;
+  gap: 0.55rem;
+}
+
+:host ::ng-deep p-floatlabel,
+:host ::ng-deep app-monaco-yaml-editor {
+  width: 100%;
 }

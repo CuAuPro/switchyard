@@ -11,6 +11,7 @@ import { SelectButton } from 'primeng/selectbutton';
 import { Textarea } from 'primeng/textarea';
 
 import { RuntimeKind } from '../../../core/models/service.model';
+import { MonacoYamlEditorComponent } from '../monaco-yaml-editor/monaco-yaml-editor.component';
 
 @Component({
   selector: 'app-app-init-modal',
@@ -24,6 +25,7 @@ import { RuntimeKind } from '../../../core/models/service.model';
     FloatLabel,
     InputText,
     Message,
+    MonacoYamlEditorComponent,
     SelectButton,
     Textarea,
   ],
@@ -57,6 +59,10 @@ export class AppInitModalComponent {
 
   get showDockerFields() {
     return !this.isCompose;
+  }
+
+  get dialogWidth() {
+    return this.isCompose ? 'min(92rem, calc(100vw - 2rem))' : 'min(66rem, calc(100vw - 2rem))';
   }
 
   close() {

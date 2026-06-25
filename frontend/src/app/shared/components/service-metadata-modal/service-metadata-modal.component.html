@@ -18,7 +18,7 @@
     </div>
   </ng-template>
 
-  <form class="metadata-form" [formGroup]="form" (ngSubmit)="submit()">
+  <form class="metadata-form app-form-stack" [formGroup]="form" (ngSubmit)="submit()">
     @if (!canEdit) {
       <p-message severity="warn" icon="pi pi-lock">
         Stop both slots before changing service metadata.

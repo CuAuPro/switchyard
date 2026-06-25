@@ -3,18 +3,21 @@ import { Component, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Dialog } from 'primeng/dialog';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
+import { MenuModule } from 'primeng/menu';
 import { ProgressSpinner } from 'primeng/progressspinner';
 import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
 import { Toolbar } from 'primeng/toolbar';
 import { Tooltip } from 'primeng/tooltip';
 import { Subscription } from 'rxjs';
+import { MenuItem } from 'primeng/api';
 
 import { Service, ServiceEnvironment, EnvironmentStatus, ServiceActivity, RuntimeKind } from '../../core/models/service.model';
 import { ApiService, UpdateServicePayload, CreateServicePayload, SystemStatsPayload } from '../../core/services/api.service';
@@ -24,6 +27,7 @@ import { RealtimeEvent } from '../../core/models/events.model';
 import { SnackbarService, SnackbarVariant } from '../../core/services/snackbar.service';
 import { appEnv } from '../../core/config/app-env';
 import { AppInitModalComponent } from '../../shared/components/app-init-modal/app-init-modal.component';
+import { MonacoYamlEditorComponent } from '../../shared/components/monaco-yaml-editor/monaco-yaml-editor.component';
 import { ServiceMetadataModalComponent } from '../../shared/components/service-metadata-modal/service-metadata-modal.component';
 
 @Component({
@@ -33,12 +37,15 @@ import { ServiceMetadataModalComponent } from '../../shared/components/service-m
     CommonModule,
     ReactiveFormsModule,
     AppInitModalComponent,
+    AvatarModule,
     ButtonModule,
     Card,
     Dialog,
     FloatLabel,
     InputText,
     Message,
+    MenuModule,
+    MonacoYamlEditorComponent,
     ProgressSpinner,
     ServiceMetadataModalComponent,
     Tag,
@@ -92,6 +99,13 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     draining: { label: 'Draining', className: 'status-draining' },
     unknown: { label: 'Unknown', className: 'status-unknown' },
   };
+  readonly userMenuItems: MenuItem[] = [
+    {
+      label: 'Logout',
+      icon: 'pi pi-sign-out',
+      command: () => this.logout(),
+    },
+  ];
 
   constructor(
     private api: ApiService,
@@ -533,6 +547,13 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
     if (this.wsStatus() === 'open') return 'success';
     if (this.wsStatus() === 'connecting') return 'warn';
     return 'danger';
+  }
+
+  userInitials() {
+    const name = this.auth.name()?.trim();
+    if (!name) return 'SY';
+    const parts = name.split(/\s+/).filter(Boolean);
+    return parts.slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'SY';
   }
 
   slotRoleSeverity(env: ServiceEnvironment) {

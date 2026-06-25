@@ -5,8 +5,8 @@
   [closable]="!creating"
   [draggable]="false"
   [resizable]="false"
-  [style]="{ width: 'min(58rem, calc(100vw - 2rem))' }"
-  [contentStyle]="{ overflow: 'visible' }"
+  [style]="{ width: dialogWidth }"
+  [contentStyle]="{ overflow: 'hidden' }"
   (visibleChange)="!$event && close()"
 >
   <ng-template #header>
@@ -19,7 +19,7 @@
     </div>
   </ng-template>
 
-  <form class="init-form" [formGroup]="form" (ngSubmit)="submit()">
+  <form class="init-form app-form-stack" [formGroup]="form" (ngSubmit)="submit()">
     <div class="runtime-picker">
       <span class="field-label">Runtime</span>
       <p-selectbutton
@@ -50,7 +50,7 @@
     }
 
     <div class="field-grid">
-      <p-floatlabel variant="on">
+      <p-floatlabel variant="on" class="field-span-full">
         <input pInputText inputId="description" formControlName="description" />
         <label for="description">Description</label>
       </p-floatlabel>
@@ -61,7 +61,7 @@
           <label for="compose-project">Compose project name</label>
         </p-floatlabel>
       } @else {
-        <p-floatlabel variant="on">
+        <p-floatlabel variant="on" class="field-span-full">
           <input pInputText inputId="docker-image" formControlName="dockerImage" />
           <label for="docker-image">Docker image</label>
         </p-floatlabel>
@@ -73,27 +73,20 @@
         Compose mode requires Docker Compose v2 on the host and the shared `DOCKER_NETWORK` so Switchyard can route every exposed service from the YAML.
       </p-message>
 
-      <p-floatlabel variant="on">
-        <textarea
-          pTextarea
-          inputId="compose-yaml"
-          formControlName="composeYaml"
-          rows="14"
-          spellcheck="false"
-          class="app-code-editor compose-editor"
-        ></textarea>
-        <label for="compose-yaml">docker-compose.yaml</label>
-      </p-floatlabel>
+      <div class="editor-stack">
+        <label class="field-label" for="compose-yaml">docker-compose.yaml</label>
+        <app-monaco-yaml-editor formControlName="composeYaml" height="30rem" ariaLabel="Docker Compose YAML editor" />
+      </div>
     }
 
     <p-fieldset legend="Advanced" [toggleable]="true">
       <div class="fieldset-grid">
-        <p-floatlabel variant="on">
+        <p-floatlabel variant="on" class="field-span-full">
           <input pInputText inputId="health-endpoint" formControlName="healthEndpoint" />
           <label for="health-endpoint">Health endpoint</label>
         </p-floatlabel>
 
-        <p-floatlabel variant="on">
+        <p-floatlabel variant="on" class="field-span-full">
           <textarea pTextarea inputId="extra-env" formControlName="envVarsText" rows="5"></textarea>
           <label for="extra-env">Extra env vars (KEY=VALUE)</label>
         </p-floatlabel>

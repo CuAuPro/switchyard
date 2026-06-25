@@ -125,6 +125,12 @@ code {
   flex-direction: column;
   gap: 1.1rem;
   padding: 1.4rem 2rem 2rem;
+
+  p-floatlabel,
+  p-password,
+  .p-password {
+    width: 100%;
+  }
 }
 
 .auth-footer-note {
@@ -165,6 +171,16 @@ code {
 
 .app-code-editor {
   font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+}
+
+.app-form-stack,
+.app-form-grid {
+  width: 100%;
+
+  p-floatlabel,
+  app-monaco-yaml-editor {
+    width: 100%;
+  }
 }
 
 @media (max-width: 900px) {

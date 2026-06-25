@@ -10,18 +10,36 @@
 
     <ng-template #end>
       <div class="toolbar-actions">
-        <p-tag
-          [severity]="wsSeverity()"
-          [value]="auth.name() || 'anonymous'"
-          [icon]="wsStatus() === 'open' ? 'pi pi-circle-fill' : 'pi pi-exclamation-circle'"
+        <span
+          class="control-led"
+          [class.control-led-open]="wsStatus() === 'open'"
+          [class.control-led-warn]="wsStatus() === 'connecting'"
+          [class.control-led-error]="wsStatus() === 'closed' || wsStatus() === 'error'"
           [pTooltip]="wsStatusMessage() || ('Control link: ' + wsStatus())"
           tooltipPosition="bottom"
-        />
-        <span class="role-label">{{ auth.role() }}</span>
+          aria-label="Control link status"
+        ></span>
         @if (isOperator()) {
-          <button pButton type="button" icon="pi pi-plus" label="Init new app" (click)="openCreatePanel()"></button>
+          <button pButton type="button" icon="pi pi-plus" label="New app" (click)="openCreatePanel()"></button>
         }
-        <button pButton type="button" severity="secondary" [outlined]="true" icon="pi pi-sign-out" label="Logout" (click)="logout()"></button>
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          [text]="true"
+          class="user-trigger"
+          (click)="userMenu.toggle($event)"
+          aria-haspopup="true"
+          aria-controls="user-menu"
+        >
+          <p-avatar [label]="userInitials()" shape="circle" styleClass="user-avatar" />
+          <span class="user-meta">
+            <strong>{{ auth.name() || 'anonymous' }}</strong>
+            <small>{{ auth.role() }}</small>
+          </span>
+          <span class="pi pi-chevron-down"></span>
+        </button>
+        <p-menu #userMenu id="user-menu" [model]="userMenuItems" [popup]="true" />
       </div>
     </ng-template>
   </p-toolbar>
@@ -350,7 +368,7 @@
                       </div>
                     </ng-template>
 
-                    <form class="dialog-form" [formGroup]="envForms.get(env.id)!" (ngSubmit)="updateEnvironment(service, env)">
+                    <form class="dialog-form app-form-stack" [formGroup]="envForms.get(env.id)!" (ngSubmit)="updateEnvironment(service, env)">
                       <p-message severity="info" icon="pi pi-lock">
                         Runtime type is locked after initialization.
                       </p-message>
@@ -371,10 +389,10 @@
                           <label [for]="'compose-project-' + env.id">Compose project name</label>
                         </p-floatlabel>
 
-                        <p-floatlabel variant="on">
-                          <textarea pTextarea [attr.id]="'compose-yaml-' + env.id" formControlName="composeYaml" rows="12" readonly class="app-code-editor compose-editor"></textarea>
-                          <label [for]="'compose-yaml-' + env.id">docker-compose.yaml</label>
-                        </p-floatlabel>
+                        <div class="editor-stack">
+                          <label class="field-label" [for]="'compose-yaml-' + env.id">docker-compose.yaml</label>
+                          <app-monaco-yaml-editor formControlName="composeYaml" height="22rem" [readOnly]="true" ariaLabel="Docker Compose YAML editor"></app-monaco-yaml-editor>
+                        </div>
                       }
 
                       <p-floatlabel variant="on">
