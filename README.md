@@ -75,6 +75,15 @@ For full local development (build/test/edit backend + frontend), use:
 
 This script installs dependencies, creates `backend/.env` with host-local overrides when missing, runs the backend bootstrap step, ensures Docker network setup, starts the shared Caddy service from `docker-compose.yml`, and syncs the generated router config through bootstrap.
 
+If you need to recreate only the host-local backend env file later, run:
+
+```bash
+cd backend
+pnpm run env:local
+# use --force to overwrite an existing backend/.env
+pnpm run env:local -- --force
+```
+
 For prebuilt production images, run `scripts/init.sh` first; it runs the backend bootstrap step before the stack comes up.
 
 ## Compose Files
@@ -97,6 +106,12 @@ docker push cuaupro/switchyard:latest
 ```
 
 Set `SWITCHYARD_IMAGE` in `.env`, then restart compose.
+
+## Troubleshooting
+- If Caddy routes are stale, check that `CADDY_ADMIN_URL` is reachable from the backend runtime and rerun `cd backend && pnpm run bootstrap`.
+- If container start/stop fails inside Docker, verify `/var/run/docker.sock:/app/var/run/docker.sock` is not required; Switchyard expects the socket mounted at `/var/run/docker.sock`.
+- If compose-mode app start fails immediately, confirm the Docker Compose v2 plugin is installed on the host with `docker compose version`.
+- If Prisma migration/bootstrap fails in the production image, rerun `docker compose run --rm --entrypoint node switchyard dist/scripts/bootstrapSystem.js` and inspect the backend logs.
 
 ## Project Docs
 - Backend internals and API details: `backend/README.md`

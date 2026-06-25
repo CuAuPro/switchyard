@@ -26,6 +26,7 @@ Switchyard backend is an Express API that manages slot-based deployments, contai
 - Root `.env` is the canonical shared template for Docker Compose and server-style runs.
 - `backend/.env` is only for host-local backend runs outside Docker.
 - `scripts/init-local.sh` creates `backend/.env` automatically when it is missing and starts Caddy from the root `docker-compose.yml`.
+- `pnpm run env:local` recreates `backend/.env` on demand. Pass `-- --force` to overwrite an existing file.
 
 ## Environment Variable Reference
 Use `.env.example` as the base shared template, then apply host-local overrides in `backend/.env` only when running the backend directly on your machine.
@@ -123,6 +124,7 @@ Generated Caddy routes include:
 - `pnpm run test` - Jest test suite
 - `pnpm run prisma:generate` - regenerate Prisma client
 - `pnpm run prisma:migrate` - run Prisma migrate dev
+- `pnpm run env:local` - write a host-local `backend/.env` template from root `.env` values/defaults
 - `pnpm run bootstrap` - run deploy migrations, report setup status, and sync Caddy
 - `pnpm run caddyfile` - regenerate and push Caddy config
 - `pnpm run swagger:generate` - rebuild OpenAPI specs
