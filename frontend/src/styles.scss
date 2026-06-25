@@ -6,6 +6,7 @@
   --app-muted: #64748b;
   --app-link: #1d4ed8;
   --surface-bg: rgba(255, 255, 255, 0.88);
+  --surface-bg-solid: #ffffff;
   --surface-border: rgba(148, 163, 184, 0.22);
   --surface-shadow: 0 22px 60px rgba(15, 23, 42, 0.08);
   --panel-soft-bg: rgba(248, 250, 252, 0.82);
@@ -66,6 +67,7 @@
   --app-muted: #94a3b8;
   --app-link: #8ab4ff;
   --surface-bg: rgba(15, 23, 42, 0.86);
+  --surface-bg-solid: #0f172a;
   --surface-border: rgba(71, 85, 105, 0.42);
   --surface-shadow: 0 24px 70px rgba(2, 6, 23, 0.58);
   --panel-soft-bg: rgba(30, 41, 59, 0.84);
@@ -146,8 +148,8 @@ code {
 }
 
 .surface-card {
-  background: var(--surface-bg);
-  border: 1px solid var(--surface-border);
+  background: var(--surface-bg) !important;
+  border: 1px solid var(--surface-border) !important;
   box-shadow: var(--surface-shadow);
   color: var(--app-text);
 }
@@ -297,27 +299,49 @@ code {
 :root ::ng-deep .p-dialog,
 :root ::ng-deep .p-fieldset,
 :root ::ng-deep .p-menu {
-  background: var(--surface-bg);
-  border-color: var(--surface-border);
-  color: var(--app-text);
+  background: var(--surface-bg) !important;
+  border-color: var(--surface-border) !important;
+  color: var(--app-text) !important;
 }
 
 :root ::ng-deep .p-dialog .p-dialog-header,
 :root ::ng-deep .p-dialog .p-dialog-content,
 :root ::ng-deep .p-dialog .p-dialog-footer,
+:root ::ng-deep .p-card .p-card-header,
+:root ::ng-deep .p-card .p-card-caption,
 :root ::ng-deep .p-card .p-card-body,
+:root ::ng-deep .p-card .p-card-content,
+:root ::ng-deep .p-card .p-card-footer,
+:root ::ng-deep .p-toolbar .p-toolbar-start,
+:root ::ng-deep .p-toolbar .p-toolbar-center,
+:root ::ng-deep .p-toolbar .p-toolbar-end,
 :root ::ng-deep .p-fieldset .p-fieldset-content,
+:root ::ng-deep .p-fieldset .p-fieldset-legend,
 :root ::ng-deep .p-menu .p-menu-list {
-  background: transparent;
-  color: var(--app-text);
+  background: transparent !important;
+  color: var(--app-text) !important;
+}
+
+:root[data-theme='dark'] ::ng-deep .p-card,
+:root[data-theme='dark'] ::ng-deep .p-toolbar,
+:root[data-theme='dark'] ::ng-deep .p-dialog,
+:root[data-theme='dark'] ::ng-deep .p-fieldset,
+:root[data-theme='dark'] ::ng-deep .p-menu,
+:root[data-theme='dark'] ::ng-deep .p-message,
+:root[data-theme='dark'] ::ng-deep .p-selectbutton .p-togglebutton,
+:root[data-theme='dark'] ::ng-deep .p-button.p-button-secondary.p-button-outlined,
+:root[data-theme='dark'] ::ng-deep .p-button.p-button-secondary.p-button-text {
+  background: var(--surface-bg-solid) !important;
+  color: var(--app-text) !important;
+  border-color: var(--surface-border) !important;
 }
 
 :root ::ng-deep .p-inputtext,
 :root ::ng-deep .p-inputtextarea,
 :root ::ng-deep .p-password-input {
-  background: var(--input-bg);
-  border-color: var(--input-border);
-  color: var(--input-text);
+  background: var(--input-bg) !important;
+  border-color: var(--input-border) !important;
+  color: var(--input-text) !important;
 }
 
 :root ::ng-deep .p-inputtext::placeholder,
@@ -330,10 +354,20 @@ code {
   border-color: var(--surface-border);
 }
 
-:root[data-theme='dark'] ::ng-deep .p-selectbutton .p-togglebutton,
-:root[data-theme='dark'] ::ng-deep .p-button.p-button-secondary.p-button-text,
-:root[data-theme='dark'] ::ng-deep .p-button.p-button-secondary.p-button-outlined {
-  color: var(--app-text);
+:root[data-theme='dark'] ::ng-deep .p-selectbutton .p-togglebutton.p-highlight {
+  background: color-mix(in srgb, var(--accent-blue) 26%, var(--surface-bg-solid)) !important;
+  color: #f8fbff !important;
+  border-color: color-mix(in srgb, var(--accent-blue) 52%, transparent) !important;
+}
+
+:root[data-theme='dark'] ::ng-deep .p-message {
+  box-shadow: none !important;
+}
+
+:root[data-theme='dark'] ::ng-deep .p-button.p-button-secondary.p-button-text:hover,
+:root[data-theme='dark'] ::ng-deep .p-button.p-button-secondary.p-button-outlined:hover,
+:root[data-theme='dark'] ::ng-deep .p-selectbutton .p-togglebutton:hover {
+  background: color-mix(in srgb, var(--surface-bg-solid) 78%, white 22%) !important;
 }
 
 @media (max-width: 900px) {
