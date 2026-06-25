@@ -21,6 +21,10 @@ type MonacoLoader = {
 let monacoLoader: Promise<MonacoApi> | null = null;
 let monacoCssLoaded = false;
 
+function monacoAssetUrl(path: string) {
+  return new URL(`assets/monaco/vs/${path}`, document.baseURI).toString();
+}
+
 function getMonacoRequire(): MonacoLoader | undefined {
   const candidate = (globalThis as typeof globalThis & { require?: unknown }).require;
   if (!candidate || typeof candidate !== 'function') {
@@ -38,7 +42,7 @@ function ensureMonacoCss() {
 
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = '/assets/monaco/vs/editor/editor.main.css';
+  link.href = monacoAssetUrl('editor/editor.main.css');
   link.dataset['monacoEditor'] = 'true';
   document.head.appendChild(link);
   monacoCssLoaded = true;
@@ -59,7 +63,7 @@ function ensureMonacoLoaderScript() {
     }
 
     const script = document.createElement('script');
-    script.src = '/assets/monaco/vs/loader.js';
+    script.src = monacoAssetUrl('loader.js');
     script.async = true;
     script.dataset['monacoLoader'] = 'true';
     script.onload = () => resolve();
@@ -80,7 +84,7 @@ async function loadMonaco() {
 
       monacoRequire.config({
         paths: {
-          vs: '/assets/monaco/vs',
+          vs: monacoAssetUrl(''),
         },
       });
 
