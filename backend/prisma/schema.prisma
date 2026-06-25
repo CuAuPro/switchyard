@@ -29,6 +29,12 @@ enum EnvironmentStatus {
   draining
 }
 
+enum HealthCheckMode {
+  endpoint
+  container
+  disabled
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
@@ -50,6 +56,7 @@ model Service {
   registryPassword String?
   activeTrafficId String?              @unique
   healthEndpoint  String?
+  healthCheckMode HealthCheckMode      @default(container)
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
   environments    ServiceEnvironment[]

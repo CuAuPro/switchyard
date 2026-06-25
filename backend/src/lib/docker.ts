@@ -220,6 +220,29 @@ export const getDockerContainerState = async (
   }
 };
 
+export const inspectDockerContainerHealth = async (
+  name: string,
+): Promise<'healthy' | 'unhealthy' | 'starting' | 'no-healthcheck' | 'missing'> => {
+  try {
+    const { stdout } = await execFileAsync('docker', [
+      'inspect',
+      '--format',
+      '{{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}',
+      name,
+    ]);
+    const status = stdout.trim().toLowerCase();
+    if (status === 'healthy' || status === 'unhealthy' || status === 'starting') {
+      return status;
+    }
+    if (status === 'no-healthcheck') {
+      return 'no-healthcheck';
+    }
+    return 'missing';
+  } catch {
+    return 'missing';
+  }
+};
+
 export const ensureDockerComposeProject = async (options: DockerComposeOptions) => {
   await ensureComposePluginInstalled();
   const { overridePath, resolvedComposeFile } = await ensureComposeOverrideFile(options);

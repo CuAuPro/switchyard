@@ -35,6 +35,7 @@ type ServiceInput = {
   name: string;
   description?: string;
   repositoryUrl?: string;
+  healthCheckMode?: 'endpoint' | 'container' | 'disabled';
   healthEndpoint?: string;
   registryHost?: string;
   registryUsername?: string;
@@ -81,6 +82,7 @@ type UpdateServiceInput = {
   serviceId: string;
   description?: string;
   repositoryUrl?: string;
+  healthCheckMode?: 'endpoint' | 'container' | 'disabled';
   healthEndpoint?: string;
   registryHost?: string;
   registryUsername?: string;
@@ -209,6 +211,16 @@ const normalizeComposeYaml = (value?: string) => {
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();
   return trimmed.length > 0 ? `${trimmed}\n` : undefined;
+};
+
+const normalizeHealthCheckMode = (
+  mode?: string,
+  healthEndpoint?: string,
+): 'endpoint' | 'container' | 'disabled' => {
+  if (mode === 'endpoint' || mode === 'container' || mode === 'disabled') {
+    return mode;
+  }
+  return normalizeTextField(healthEndpoint) ? 'endpoint' : 'container';
 };
 
 const readOptionalStringField = (record: Record<string, unknown>, field: string): string | null => {
@@ -516,6 +528,7 @@ const serializeService = (service: ServiceWithRelations) => {
     name: service.name,
     description: service.description,
     repositoryUrl: service.repositoryUrl,
+    healthCheckMode: (serviceRecord.healthCheckMode as string | undefined) ?? (service.healthEndpoint ? 'endpoint' : 'container'),
     healthEndpoint: service.healthEndpoint,
     registryHost,
     registryUsername,
@@ -714,6 +727,7 @@ export const registerService = async (input: ServiceInput, actor: ActorUser) => 
     name: normalizedName,
     description: input.description,
     repositoryUrl: input.repositoryUrl,
+    healthCheckMode: normalizeHealthCheckMode(input.healthCheckMode, input.healthEndpoint),
     healthEndpoint: input.healthEndpoint,
     environments: { create: [slotARecord, slotBRecord] },
     activeTrafficId: undefined,
@@ -788,6 +802,22 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
   if (typeof input.repositoryUrl !== 'undefined' && input.repositoryUrl !== service.repositoryUrl) {
     serviceUpdateData.repositoryUrl = input.repositoryUrl;
     serviceMetadataChanges.push('repositoryUrl');
+  }
+  const currentHealthCheckMode =
+    ((serviceRecord.healthCheckMode as string | undefined) ?? (service.healthEndpoint ? 'endpoint' : 'container'));
+  if (typeof input.healthCheckMode === 'undefined' && typeof input.healthEndpoint !== 'undefined') {
+    const inferredHealthCheckMode = normalizeHealthCheckMode(undefined, input.healthEndpoint);
+    if (inferredHealthCheckMode !== currentHealthCheckMode) {
+      serviceUpdateDataRecord.healthCheckMode = inferredHealthCheckMode;
+      serviceMetadataChanges.push('healthCheckMode');
+    }
+  }
+  if (typeof input.healthCheckMode !== 'undefined') {
+    const nextHealthCheckMode = normalizeHealthCheckMode(input.healthCheckMode, input.healthEndpoint ?? service.healthEndpoint ?? undefined);
+    if (nextHealthCheckMode !== currentHealthCheckMode) {
+      serviceUpdateDataRecord.healthCheckMode = nextHealthCheckMode;
+      serviceMetadataChanges.push('healthCheckMode');
+    }
   }
   if (typeof input.healthEndpoint !== 'undefined' && input.healthEndpoint !== service.healthEndpoint) {
     serviceUpdateData.healthEndpoint = input.healthEndpoint;

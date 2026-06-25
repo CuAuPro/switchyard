@@ -3,12 +3,14 @@ import type { EnvironmentStatus as EnvironmentStatusType, Prisma } from '@prisma
 import fetch from 'node-fetch';
 
 import { env as config } from '../config/env.js';
+import { getDockerContainerState, inspectDockerContainerHealth } from '../lib/docker.js';
 import { parseEnvironmentMetadata } from '../lib/environmentMetadata.js';
 import { prisma } from '../lib/prisma.js';
 import { recordHealth, switchEnvironment } from '../services/serviceRegistry.js';
 
 const SYSTEM_ACTOR = { id: 'system', role: 'admin' as const };
 const { EnvironmentStatus } = prismaPkg;
+type HealthCheckMode = 'endpoint' | 'container' | 'disabled';
 
 const normalizeHealthPath = (healthEndpoint?: string | null) => {
   if (!healthEndpoint) return null;
@@ -83,6 +85,44 @@ const checkEnvironment = async (
   return false;
 };
 
+const normalizeHealthCheckMode = (
+  mode?: string | null,
+  healthEndpoint?: string | null,
+): HealthCheckMode => {
+  if (mode === 'endpoint' || mode === 'container' || mode === 'disabled') {
+    return mode;
+  }
+  return healthEndpoint ? 'endpoint' : 'container';
+};
+
+const checkEnvironmentContainerHealth = async (
+  environment: { id: string; metadata: Prisma.JsonValue | null },
+) => {
+  const metadata = parseEnvironmentMetadata(environment.metadata);
+  if (!metadata.containerName) {
+    await recordHealth(environment.id, EnvironmentStatus.unknown, undefined);
+    return false;
+  }
+
+  const state = await getDockerContainerState(metadata.containerName);
+  if (state !== 'running') {
+    await recordHealth(environment.id, EnvironmentStatus.unknown, undefined);
+    return false;
+  }
+
+  const health = await inspectDockerContainerHealth(metadata.containerName);
+  if (health === 'healthy' || health === 'no-healthcheck') {
+    await recordHealth(environment.id, EnvironmentStatus.healthy, undefined);
+    return true;
+  }
+  if (health === 'starting') {
+    await recordHealth(environment.id, EnvironmentStatus.degraded, undefined);
+    return false;
+  }
+  await recordHealth(environment.id, EnvironmentStatus.unhealthy, undefined);
+  return false;
+};
+
 const run = async () => {
   const services = await prisma.service.findMany({
     include: { environments: true },
@@ -96,7 +136,18 @@ const run = async () => {
         await recordHealth(environment.id, EnvironmentStatus.unknown, undefined);
         continue;
       }
-      const healthy = await checkEnvironment(environment, service.healthEndpoint);
+      const healthCheckMode = normalizeHealthCheckMode(
+        (service as unknown as Record<string, unknown>).healthCheckMode as string | null | undefined,
+        service.healthEndpoint,
+      );
+      if (healthCheckMode === 'disabled') {
+        await recordHealth(environment.id, EnvironmentStatus.unknown, undefined);
+        continue;
+      }
+      const healthy =
+        healthCheckMode === 'container'
+          ? await checkEnvironmentContainerHealth(environment)
+          : await checkEnvironment(environment, service.healthEndpoint);
       if (!healthy && environment.isActive) {
         const fallback = service.environments.find((env) => env.id !== environment.id && env.status === EnvironmentStatus.healthy);
         if (fallback) {

@@ -91,6 +91,7 @@ const healthEndpointField = z
 
 const envVarsField = z.record(z.string(), z.string());
 const registryField = z.string().trim().min(1);
+const healthCheckModeField = z.enum(['endpoint', 'container', 'disabled']);
 const runtimeKindField = z.enum(['docker', 'docker-compose']);
 const composeYamlField = z.string().trim().min(1);
 const composeProjectNameField = z.string().trim().min(1);
@@ -163,6 +164,7 @@ export const createServiceSchema = registry.register(
       name: z.string().transform(normalizeServiceName).pipe(z.string().min(2)),
       description: z.string().optional(),
       repositoryUrl: z.string().url().optional(),
+      healthCheckMode: healthCheckModeField.optional(),
       healthEndpoint: healthEndpointField.optional(),
       registryHost: registryField.optional(),
       registryUsername: registryField.optional(),
@@ -189,12 +191,20 @@ export const createServiceSchema = registry.register(
           path: ['registryUsername'],
         });
       }
+      if (value.healthCheckMode === 'endpoint' && !value.healthEndpoint?.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'healthEndpoint is required when healthCheckMode is endpoint',
+          path: ['healthEndpoint'],
+        });
+      }
     })
     .openapi({
       description: 'Payload for registering a new service with slot-a/slot-b environments.',
       example: {
         name: 'billing-api',
         description: 'Handles invoices',
+        healthCheckMode: 'container',
         environments: [
           {
             label: 'slot-a',
@@ -221,11 +231,21 @@ export const updateServiceSchema = registry.register(
     .object({
       description: z.string().optional(),
       repositoryUrl: z.string().url().optional(),
+      healthCheckMode: healthCheckModeField.optional(),
       healthEndpoint: healthEndpointField.optional(),
       registryHost: z.string().trim().optional(),
       registryUsername: z.string().trim().optional(),
       registryPassword: registryField.optional(),
       environments: z.array(environmentConfigSchema).optional(),
+    })
+    .superRefine((value, ctx) => {
+      if (value.healthCheckMode === 'endpoint' && !value.healthEndpoint?.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'healthEndpoint is required when healthCheckMode is endpoint',
+          path: ['healthEndpoint'],
+        });
+      }
     })
     .openapi({
       description: 'Partial update for existing service metadata or environment configuration.',

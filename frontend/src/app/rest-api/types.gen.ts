@@ -60,6 +60,7 @@ export type Service = {
     name: string;
     description?: string | null;
     repositoryUrl?: string | null;
+    healthCheckMode?: 'endpoint' | 'container' | 'disabled';
     healthEndpoint?: string | null;
     registryHost?: string | null;
     registryUsername?: string | null;
@@ -127,6 +128,7 @@ export type CreateServiceRequest = {
     name: string;
     description?: string;
     repositoryUrl?: string;
+    healthCheckMode?: 'endpoint' | 'container' | 'disabled';
     healthEndpoint?: string;
     registryHost?: string;
     registryUsername?: string;
@@ -151,6 +153,7 @@ export type CreateServiceRequest = {
 export type UpdateServiceRequest = {
     description?: string;
     repositoryUrl?: string;
+    healthCheckMode?: 'endpoint' | 'container' | 'disabled';
     healthEndpoint?: string;
     registryHost?: string;
     registryUsername?: string;
