@@ -33,12 +33,12 @@
 
     @if (showDockerFields) {
       <div class="field-grid">
-        <p-floatlabel variant="on">
+        <p-floatlabel variant="on" class="field-span-wide">
           <input pInputText inputId="app-name" formControlName="name" (input)="nameChanged.emit()" />
           <label for="app-name">Service name</label>
         </p-floatlabel>
 
-        <p-floatlabel variant="on">
+        <p-floatlabel variant="on" class="field-span-compact">
           <input pInputText inputId="app-port" type="number" formControlName="appPort" />
           <label for="app-port">Ingress APP_PORT</label>
         </p-floatlabel>
@@ -79,7 +79,7 @@
       </div>
     }
 
-    <p-fieldset legend="Advanced" [toggleable]="true">
+    <p-fieldset legend="Advanced" [toggleable]="true" [collapsed]="sectionsCollapsed">
       <div class="fieldset-grid">
         <p-floatlabel variant="on" class="field-span-full">
           <input pInputText inputId="health-endpoint" formControlName="healthEndpoint" />
@@ -87,20 +87,20 @@
         </p-floatlabel>
 
         <p-floatlabel variant="on" class="field-span-full">
-          <textarea pTextarea inputId="extra-env" formControlName="envVarsText" rows="5"></textarea>
+          <textarea pTextarea inputId="extra-env" formControlName="envVarsText" rows="9"></textarea>
           <label for="extra-env">Extra env vars (KEY=VALUE)</label>
         </p-floatlabel>
       </div>
     </p-fieldset>
 
-    <p-fieldset legend="Optional metadata" [toggleable]="true">
+    <p-fieldset legend="Optional metadata" [toggleable]="true" [collapsed]="sectionsCollapsed">
       <p-floatlabel variant="on">
         <input pInputText inputId="repository-url" formControlName="repositoryUrl" />
         <label for="repository-url">Repository URL</label>
       </p-floatlabel>
     </p-fieldset>
 
-    <p-fieldset legend="Registry credentials" [toggleable]="true">
+    <p-fieldset legend="Registry credentials" [toggleable]="true" [collapsed]="sectionsCollapsed">
       <div class="fieldset-grid">
         <p-floatlabel variant="on">
           <input pInputText inputId="registry-host" formControlName="registryHost" />

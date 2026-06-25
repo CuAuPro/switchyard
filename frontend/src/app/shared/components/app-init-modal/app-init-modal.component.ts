@@ -65,6 +65,8 @@ export class AppInitModalComponent {
     return this.isCompose ? 'min(92rem, calc(100vw - 2rem))' : 'min(66rem, calc(100vw - 2rem))';
   }
 
+  readonly sectionsCollapsed = true;
+
   close() {
     if (this.creating) {
       return;

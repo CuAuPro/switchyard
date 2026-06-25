@@ -23,12 +23,20 @@
 .field-grid,
 .fieldset-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: minmax(0, 1.65fr) minmax(12rem, 0.75fr);
   gap: 1rem;
 }
 
 .field-span-full {
   grid-column: 1 / -1;
+}
+
+.field-span-wide {
+  grid-column: 1;
+}
+
+.field-span-compact {
+  grid-column: 2;
 }
 
 .editor-stack {
@@ -39,4 +47,16 @@
 :host ::ng-deep p-floatlabel,
 :host ::ng-deep app-monaco-yaml-editor {
   width: 100%;
+}
+
+@media (max-width: 900px) {
+  .field-grid,
+  .fieldset-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .field-span-wide,
+  .field-span-compact {
+    grid-column: auto;
+  }
 }
