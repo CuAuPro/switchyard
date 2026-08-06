@@ -11,6 +11,9 @@ FROM node:22-alpine AS backend-build
 WORKDIR /app/backend
 
 COPY backend/package.json backend/pnpm-lock.yaml ./
+# Prisma's postinstall generates the client, so its schema must be available
+# before installing dependencies.
+COPY backend/prisma ./prisma
 RUN corepack enable && pnpm install --frozen-lockfile
 
 COPY backend/ ./
@@ -29,7 +32,7 @@ COPY --from=backend-build /app/backend/pnpm-lock.yaml ./pnpm-lock.yaml
 COPY --from=backend-build /app/backend/node_modules ./node_modules
 COPY --from=backend-build /app/backend/dist ./dist
 COPY --from=backend-build /app/backend/prisma ./prisma
-COPY --from=frontend-build /app/frontend/dist/switchyard/browser ./public
+COPY --from=frontend-build /app/frontend/dist/frontend/browser ./public
 
 ENV NODE_ENV=production
 EXPOSE 4201
