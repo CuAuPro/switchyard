@@ -325,8 +325,8 @@
                     }
                   </dl>
 
-                  @if (isOperator()) {
-                    <div class="env-actions">
+                  <div class="env-actions">
+                    @if (isOperator()) {
                       <button
                         pButton
                         type="button"
@@ -363,8 +363,17 @@
                         tooltipPosition="top"
                         (click)="openEnvConfigModal(service, env)"
                       ></button>
-                    </div>
-                  }
+                    }
+                    <button
+                      pButton
+                      type="button"
+                      severity="secondary"
+                      [outlined]="true"
+                      icon="pi pi-file"
+                      label="Logs"
+                      (click)="openLogsModal(service, env)"
+                    ></button>
+                  </div>
 
                   <p-dialog
                     [visible]="isEnvConfigModalOpen(service, env)"
@@ -442,6 +451,76 @@
                           [disabled]="!isOperator() || envForms.get(env.id)?.invalid || isEnvSaving(env.id)"
                           (click)="updateEnvironment(service, env)"
                         ></button>
+                      </div>
+                    </ng-template>
+                  </p-dialog>
+
+                  <p-dialog
+                    [visible]="isLogsModalOpen(service, env)"
+                    [modal]="true"
+                    [draggable]="false"
+                    [resizable]="true"
+                    [style]="{ width: 'min(76rem, calc(100vw - 2rem))' }"
+                    (visibleChange)="!$event && closeLogsModal()"
+                  >
+                    <ng-template #header>
+                      <div class="app-dialog-head">
+                        <div>
+                          <p class="eyebrow">Live container logs</p>
+                          <h3>{{ service.name }} - {{ slotName(env) }}</h3>
+                          <p>All timestamps are UTC. The stream stops when this window closes.</p>
+                        </div>
+                      </div>
+                    </ng-template>
+
+                    <div class="log-toolbar">
+                      <label>
+                        Tail
+                        <select [value]="logTail()" (change)="setLogTail(service, env, $any($event.target).value)">
+                          <option value="100">100 lines</option>
+                          <option value="500">500 lines</option>
+                          <option value="1000">1,000 lines</option>
+                        </select>
+                      </label>
+                      <label class="log-auto-scroll-toggle">
+                        <input type="checkbox" [checked]="logAutoScroll()" (change)="setLogAutoScroll($any($event.target).checked)" />
+                        <span class="log-toggle-slider"></span>
+                        Auto-scroll
+                      </label>
+                      <input
+                        pInputText
+                        class="log-search-input"
+                        type="search"
+                        placeholder="Search logs"
+                        [value]="logSearch()"
+                        (input)="setLogSearch($any($event.target).value)"
+                        aria-label="Search log lines"
+                      />
+                      <button pButton type="button" severity="secondary" [text]="true" icon="pi pi-refresh" label="Refresh" (click)="refreshLogs(service, env)"></button>
+                      <button pButton type="button" severity="secondary" [text]="true" [icon]="logFollowing() ? 'pi pi-pause' : 'pi pi-play'" [label]="logFollowing() ? 'Pause' : 'Resume'" (click)="toggleLogFollowing(service, env)"></button>
+                    </div>
+
+                    @if (logLoading() && logRecords().length === 0) {
+                      <p class="empty-copy">Connecting to the log stream…</p>
+                    }
+                    @if (logError()) {
+                      <p-message severity="error">{{ logError() }}</p-message>
+                    }
+                    <div id="slot-log-console" class="slot-log-console" aria-live="polite">
+                      @for (record of filteredLogRecords(); track $index) {
+                        <div class="slot-log-line" [class.slot-log-line-error]="record.error">
+                          <span>{{ record.timestamp }}</span><span>{{ record.slot }}</span><span>{{ record.app }}</span><span>{{ record.message }}</span>
+                        </div>
+                      } @empty {
+                        @if (!logLoading() && !logError()) { <p class="empty-copy">{{ logSearch() ? 'No log lines match this search.' : 'No retained logs are available for this slot.' }}</p> }
+                      }
+                    </div>
+
+                    <ng-template #footer>
+                      <div class="app-dialog-actions">
+                        <button pButton type="button" severity="secondary" [text]="true" icon="pi pi-copy" label="Copy" [disabled]="filteredLogRecords().length === 0" (click)="copyLogs()"></button>
+                        <button pButton type="button" severity="secondary" [text]="true" icon="pi pi-download" label="Download" [disabled]="filteredLogRecords().length === 0" (click)="downloadLogs(service, env)"></button>
+                        <button pButton type="button" label="Close" (click)="closeLogsModal()"></button>
                       </div>
                     </ng-template>
                   </p-dialog>

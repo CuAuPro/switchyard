@@ -2,7 +2,8 @@ import { execFile } from 'child_process';
 import { access, mkdir, writeFile } from 'fs/promises';
 import path from 'path';
 import { promisify } from 'util';
-import { spawn } from 'child_process';
+import { spawn, type ChildProcessByStdio } from 'child_process';
+import type { Readable } from 'stream';
 import YAML from 'yaml';
 
 const execFileAsync = promisify(execFile);
@@ -83,7 +84,7 @@ const ensureManagedComposeFile = async ({
   return composePath;
 };
 
-const ensureComposeSourceFile = async ({
+export const ensureComposeSourceFile = async ({
   composeFile,
   composeYaml,
   projectName,
@@ -95,6 +96,51 @@ const ensureComposeSourceFile = async ({
     return resolveComposeFile(composeFile);
   }
   throw new Error('Compose source is missing. Provide docker-compose.yaml content and retry.');
+};
+
+export type DockerLogStreamOptions = {
+  runtimeKind: 'docker' | 'docker-compose';
+  containerName: string;
+  composeFile?: string;
+  composeYaml?: string;
+  composeProjectName?: string;
+  tail: number;
+  follow?: boolean;
+};
+
+export type DockerLogStream = {
+  child: ChildProcessByStdio<null, Readable, Readable>;
+  stop: () => void;
+};
+
+/** Starts a read-only Docker log command. The caller owns the process lifetime. */
+export const startDockerLogStream = async (options: DockerLogStreamOptions): Promise<DockerLogStream> => {
+  let args: string[];
+  if (options.runtimeKind === 'docker-compose') {
+    if (!options.composeProjectName) {
+      throw new Error('Compose project name is missing for this environment.');
+    }
+    const composeFile = await ensureComposeSourceFile({
+      composeFile: options.composeFile,
+      composeYaml: options.composeYaml,
+      projectName: options.composeProjectName,
+    });
+    args = ['compose', '-f', composeFile, '-p', options.composeProjectName, 'logs', '--timestamps', '--tail', `${options.tail}`];
+    if (options.follow !== false) args.push('--follow');
+    args.push('--no-color');
+  } else {
+    args = ['logs', '--timestamps', '--tail', `${options.tail}`];
+    if (options.follow !== false) args.push('--follow');
+    args.push(options.containerName);
+  }
+
+  const child = spawn('docker', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  return {
+    child,
+    stop: () => {
+      if (!child.killed) child.kill();
+    },
+  };
 };
 
 const ensureComposeOverrideFile = async ({

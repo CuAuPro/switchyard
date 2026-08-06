@@ -2,6 +2,8 @@ import { Injectable } from '@angular/core';
 import { from, map, Observable } from 'rxjs';
 
 import { Service } from '../models/service.model';
+import { appEnv } from '../config/app-env';
+import { AuthService } from './auth.service';
 import {
   CreateServiceRequest,
   DeleteApiServicesByServiceIdEnvironmentsByLabelData,
@@ -24,9 +26,57 @@ import {
 export type CreateServicePayload = CreateServiceRequest;
 export type UpdateServicePayload = UpdateServiceRequest;
 export type SystemStatsPayload = SystemStats;
+export type ContainerLogRecord = {
+  timestamp: string;
+  slot: string;
+  app: string;
+  message: string;
+  source?: 'stdout' | 'system';
+  error?: boolean;
+};
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
+  constructor(private auth: AuthService) {}
+
+  async streamEnvironmentLogs(
+    serviceId: string,
+    label: string,
+    tail: 100 | 500 | 1000,
+    signal: AbortSignal,
+    onRecord: (record: ContainerLogRecord) => void,
+  ): Promise<void> {
+    const token = this.auth.token();
+    const response = await fetch(
+      `${appEnv.apiBaseUrl}/services/${encodeURIComponent(serviceId)}/environments/${encodeURIComponent(label)}/logs?tail=${tail}&follow=true`,
+      { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal },
+    );
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      throw new Error(payload?.message || `Unable to load logs (${response.status})`);
+    }
+    if (!response.body) throw new Error('Log stream is unavailable in this browser.');
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const lines = buffer.split(/\r?\n/);
+      buffer = done ? '' : (lines.pop() ?? '');
+      for (const line of lines) {
+        if (!line) continue;
+        try {
+          onRecord(JSON.parse(line) as ContainerLogRecord);
+        } catch {
+          // Ignore malformed records so a single bad line does not end the live view.
+        }
+      }
+      if (done) break;
+    }
+    if (buffer.trim()) onRecord(JSON.parse(buffer) as ContainerLogRecord);
+  }
+
   getServices(): Observable<Service[]> {
     return from(
       getApiServices({

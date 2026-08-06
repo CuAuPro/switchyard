@@ -473,9 +473,117 @@
 
 .env-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   gap: 0.75rem;
   margin-top: 1rem;
+}
+
+.log-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--app-muted);
+    font-size: 0.85rem;
+  }
+
+  select {
+    padding: 0.4rem 0.55rem;
+    border: 1px solid var(--surface-border);
+    border-radius: 0.45rem;
+    background: var(--panel-soft-bg);
+    color: var(--app-text);
+  }
+}
+
+.log-search-input {
+  min-width: min(16rem, 100%);
+  margin-left: auto;
+}
+
+.log-auto-scroll-toggle {
+  position: relative;
+  cursor: pointer;
+  user-select: none;
+
+  input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  .log-toggle-slider {
+    position: relative;
+    width: 2rem;
+    height: 1.1rem;
+    border-radius: 999px;
+    background: #475569;
+    border: 1px solid #94a3b8;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.25);
+    transition: background 0.2s ease;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 0.15rem;
+      left: 0.15rem;
+      width: 0.8rem;
+      height: 0.8rem;
+      border-radius: 50%;
+      background: #f8fafc;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.55);
+      transition: transform 0.2s ease;
+    }
+  }
+
+  input:checked + .log-toggle-slider {
+    background: #16a34a;
+    border-color: #86efac;
+
+    &::after {
+      transform: translateX(0.9rem);
+    }
+  }
+
+  input:focus-visible + .log-toggle-slider {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+  }
+}
+
+.slot-log-console {
+  height: min(60vh, 42rem);
+  min-height: 18rem;
+  overflow: auto;
+  padding: 0.8rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 0.75rem;
+  background: #0d1117;
+  color: #d1d5db;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.slot-log-line {
+  display: grid;
+  grid-template-columns: 15.5rem 5rem minmax(8rem, auto) minmax(0, 1fr);
+  gap: 0.65rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+
+  span:nth-child(-n + 3) {
+    color: #93c5fd;
+  }
+}
+
+.slot-log-line-error {
+  color: #fca5a5;
 }
 
 .dialog-form {
@@ -664,5 +772,15 @@
 
   .env-actions {
     grid-template-columns: 1fr;
+  }
+
+  .slot-log-line {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .log-search-input {
+    margin-left: 0;
   }
 }

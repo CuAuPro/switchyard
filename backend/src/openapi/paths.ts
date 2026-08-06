@@ -318,6 +318,30 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: 'get',
+  path: '/api/services/{serviceId}/environments/{label}/logs',
+  tags: ['Environments'],
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: EnvironmentLabelParamSchema,
+    query: z.object({
+      tail: z.coerce.number().int().optional().openapi({ enum: [100, 500, 1000], default: 100 }),
+      follow: z.coerce.boolean().optional().openapi({ default: true }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Newline-delimited JSON stream of container log records',
+      content: {
+        'application/x-ndjson': {
+          schema: z.string(),
+        },
+      },
+    },
+  },
+});
+
+registry.registerPath({
   method: 'delete',
   path: '/api/services/{serviceId}/environments/{label}',
   tags: ['Environments'],

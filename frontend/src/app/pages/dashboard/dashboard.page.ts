@@ -19,7 +19,7 @@ import { Tooltip } from 'primeng/tooltip';
 import { Subscription } from 'rxjs';
 
 import { Service, ServiceEnvironment, EnvironmentStatus, ServiceActivity, RuntimeKind, HealthCheckMode } from '../../core/models/service.model';
-import { ApiService, UpdateServicePayload, CreateServicePayload, SystemStatsPayload } from '../../core/services/api.service';
+import { ApiService, UpdateServicePayload, CreateServicePayload, SystemStatsPayload, ContainerLogRecord } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { RealtimeService } from '../../core/services/realtime.service';
 import { RealtimeEvent } from '../../core/models/events.model';
@@ -86,6 +86,14 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
   createServiceForm: FormGroup;
   metadataModal = signal<string | null>(null);
   envConfigModal = signal<{ serviceId: string; environmentId: string } | null>(null);
+  logsModal = signal<{ serviceId: string; environmentId: string } | null>(null);
+  logRecords = signal<ContainerLogRecord[]>([]);
+  logTail = signal<100 | 500 | 1000>(100);
+  logSearch = signal('');
+  logLoading = signal(false);
+  logError = signal<string | null>(null);
+  logFollowing = signal(true);
+  logAutoScroll = signal(true);
   stopProdModal = signal<{ serviceId: string; environmentLabel: string } | null>(null);
   userPanelOpen = signal(false);
   wsStatus = signal<'connecting' | 'open' | 'closed' | 'error'>('connecting');
@@ -94,6 +102,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
   private subscriptions: Subscription[] = [];
   private pulseTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private statsTimer: ReturnType<typeof setInterval> | null = null;
+  private logAbortController: AbortController | null = null;
   private readonly statusStyles: Record<EnvironmentStatus, { label: string; className: string }> = {
     healthy: { label: 'Healthy', className: 'status-healthy' },
     degraded: { label: 'Degraded', className: 'status-degraded' },
@@ -153,6 +162,7 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.stopLogStream();
     if (this.errorTimer) {
       clearTimeout(this.errorTimer);
     }
@@ -411,6 +421,118 @@ export class DashboardPageComponent implements OnInit, OnDestroy {
 
   closeStopProdModal() {
     this.stopProdModal.set(null);
+  }
+
+  openLogsModal(service: Service, environment: ServiceEnvironment) {
+    this.logsModal.set({ serviceId: service.id, environmentId: environment.id });
+    this.logTail.set(100);
+    this.logSearch.set('');
+    this.logFollowing.set(true);
+    this.logAutoScroll.set(true);
+    this.restartLogStream(service, environment);
+  }
+
+  closeLogsModal() {
+    this.stopLogStream();
+    this.logsModal.set(null);
+    this.logRecords.set([]);
+    this.logError.set(null);
+  }
+
+  isLogsModalOpen(service: Service, environment: ServiceEnvironment) {
+    const modal = this.logsModal();
+    return modal?.serviceId === service.id && modal.environmentId === environment.id;
+  }
+
+  setLogTail(service: Service, environment: ServiceEnvironment, value: string) {
+    const tail = Number(value);
+    if (tail !== 100 && tail !== 500 && tail !== 1000) return;
+    this.logTail.set(tail);
+    this.restartLogStream(service, environment);
+  }
+
+  refreshLogs(service: Service, environment: ServiceEnvironment) {
+    this.restartLogStream(service, environment);
+  }
+
+  toggleLogFollowing(service: Service, environment: ServiceEnvironment) {
+    if (this.logFollowing()) {
+      this.logFollowing.set(false);
+      this.stopLogStream();
+      return;
+    }
+    this.logFollowing.set(true);
+    this.restartLogStream(service, environment);
+  }
+
+  setLogAutoScroll(enabled: boolean) {
+    this.logAutoScroll.set(enabled);
+    if (enabled) this.scrollLogsToBottom();
+  }
+
+  setLogSearch(value: string) {
+    this.logSearch.set(value);
+  }
+
+  filteredLogRecords() {
+    const query = this.logSearch().trim().toLowerCase();
+    if (!query) return this.logRecords();
+    return this.logRecords().filter((record) =>
+      [record.timestamp, record.slot, record.app, record.message].some((value) => value.toLowerCase().includes(query)),
+    );
+  }
+
+  async copyLogs() {
+    await navigator.clipboard?.writeText(this.logText()).catch(() => undefined);
+  }
+
+  downloadLogs(service: Service, environment: ServiceEnvironment) {
+    const blob = new Blob([this.logText()], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${service.name}-${environment.label}-logs.txt`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  logText() {
+    return this.filteredLogRecords().map((record) => `[${record.timestamp}] [${record.slot}] [${record.app}] ${record.message}`).join('\n');
+  }
+
+  private restartLogStream(service: Service, environment: ServiceEnvironment) {
+    this.stopLogStream();
+    this.logRecords.set([]);
+    this.logError.set(null);
+    this.logLoading.set(true);
+    const controller = new AbortController();
+    this.logAbortController = controller;
+    void this.api.streamEnvironmentLogs(service.id, environment.label, this.logTail(), controller.signal, (record) => {
+      if (this.logAbortController !== controller) return;
+      this.logLoading.set(false);
+      this.logRecords.update((records) => [...records, record].slice(-5000));
+      if (record.error) this.logError.set(record.message);
+      if (this.logAutoScroll()) this.scrollLogsToBottom();
+    }).then(() => {
+      if (this.logAbortController === controller) this.logLoading.set(false);
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted || this.logAbortController !== controller) return;
+      this.logLoading.set(false);
+      this.logError.set(error instanceof Error ? error.message : 'Log stream ended unexpectedly.');
+    });
+  }
+
+  private stopLogStream() {
+    this.logAbortController?.abort();
+    this.logAbortController = null;
+    this.logLoading.set(false);
+  }
+
+  private scrollLogsToBottom() {
+    setTimeout(() => {
+      const consoleElement = document.getElementById('slot-log-console');
+      if (consoleElement) consoleElement.scrollTop = consoleElement.scrollHeight;
+    });
   }
 
   isStopProdModalOpen(service: Service, environment: ServiceEnvironment) {

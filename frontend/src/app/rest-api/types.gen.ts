@@ -459,6 +459,28 @@ export type PostApiServicesByServiceIdEnvironmentsByLabelStopResponses = {
 
 export type PostApiServicesByServiceIdEnvironmentsByLabelStopResponse = PostApiServicesByServiceIdEnvironmentsByLabelStopResponses[keyof PostApiServicesByServiceIdEnvironmentsByLabelStopResponses];
 
+export type GetApiServicesByServiceIdEnvironmentsByLabelLogsData = {
+    body?: never;
+    path: {
+        serviceId: string;
+        label: string;
+    };
+    query?: {
+        tail?: 100 | 500 | 1000;
+        follow?: boolean | null;
+    };
+    url: '/api/services/{serviceId}/environments/{label}/logs';
+};
+
+export type GetApiServicesByServiceIdEnvironmentsByLabelLogsResponses = {
+    /**
+     * Newline-delimited JSON stream of container log records
+     */
+    200: string;
+};
+
+export type GetApiServicesByServiceIdEnvironmentsByLabelLogsResponse = GetApiServicesByServiceIdEnvironmentsByLabelLogsResponses[keyof GetApiServicesByServiceIdEnvironmentsByLabelLogsResponses];
+
 export type DeleteApiServicesByServiceIdEnvironmentsByLabelData = {
     body?: never;
     path: {
