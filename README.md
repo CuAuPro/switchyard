@@ -6,6 +6,10 @@ It combines:
 - a frontend console (Angular)
 - Caddy-based traffic routing across two slots (`slot-a`, `slot-b`)
 
+![Switchyard app overview showing production and staging slots, deployment controls, and CPU, memory, network, and disk trends with scales and a sample cursor](images/user-interface.jpeg)
+
+*App overview with sample resource history.*
+
 ## What It Does
 - Creates apps from a Docker image or Compose file and deploys a release to preview.
 - Promotes a preview release after Caddy confirms the traffic switch. Keeps the previous release available for rollback.
