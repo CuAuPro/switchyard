@@ -16,18 +16,21 @@ type SetupInitializationResponse = {
 @Injectable({ providedIn: 'root' })
 export class SetupService {
   initialized = signal<boolean | null>(null);
+  private statusRequest?: Promise<boolean>;
 
   async loadStatus(force = false) {
     if (!force && this.initialized() !== null) {
       return this.initialized()!;
     }
 
-    const response = (await getApiSetupStatus({
-      responseStyle: 'data' as const,
-      throwOnError: true as const,
-    })) as unknown as SetupStatusResponse;
-    this.initialized.set(response.initialized);
-    return response.initialized;
+    this.statusRequest ??= getApiSetupStatus({ responseStyle: 'data', throwOnError: true })
+      .then((response) => {
+        const status = response as unknown as SetupStatusResponse;
+        this.initialized.set(status.initialized);
+        return status.initialized;
+      })
+      .finally(() => { this.statusRequest = undefined; });
+    return this.statusRequest;
   }
 
   initialize(name: string, email: string, password: string) {

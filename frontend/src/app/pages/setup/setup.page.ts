@@ -2,13 +2,6 @@ import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { Card } from 'primeng/card';
-import { Divider } from 'primeng/divider';
-import { FloatLabel } from 'primeng/floatlabel';
-import { InputText } from 'primeng/inputtext';
-import { Message } from 'primeng/message';
-import { Password } from 'primeng/password';
 
 import { AuthService } from '../../core/services/auth.service';
 import { SetupService } from '../../core/services/setup.service';
@@ -16,9 +9,8 @@ import { SetupService } from '../../core/services/setup.service';
 @Component({
   selector: 'app-setup-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, ButtonModule, Card, Divider, FloatLabel, InputText, Message, Password],
+  imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './setup.page.html',
-  styleUrl: './setup.page.scss',
 })
 export class SetupPageComponent {
   private fb = inject(FormBuilder);
@@ -46,7 +38,7 @@ export class SetupPageComponent {
     this.setup.initialize(name, email, password).subscribe({
       next: (session) => {
         this.auth.setSession(session);
-        void this.router.navigate(['/dashboard']);
+        void this.router.navigate(['/apps']);
       },
       error: (error: unknown) => {
         this.error = error instanceof Error ? error.message : 'Unable to initialize Switchyard';

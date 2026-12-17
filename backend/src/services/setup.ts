@@ -1,6 +1,6 @@
 import { signToken } from '../auth/jwt.js';
 import { hashPassword } from '../auth/password.js';
-import { prisma } from '../lib/prisma.js';
+import { createFirstAdmin, hasUsers } from '../db/users.js';
 import { HttpError } from '../middleware/errorHandler.js';
 
 type SetupPayload = {
@@ -9,29 +9,13 @@ type SetupPayload = {
   password: string;
 };
 
-export const getSetupStatus = async () => {
-  const userCount = await prisma.user.count();
-  return { initialized: userCount > 0 };
-};
+export const getSetupStatus = async () => ({ initialized: hasUsers() });
 
 export const initializeSetup = async ({ name, email, password }: SetupPayload) => {
-  const user = await prisma.$transaction(async (tx) => {
-    const userCount = await tx.user.count();
-    if (userCount > 0) {
-      throw new HttpError(409, 'Setup has already been completed');
-    }
-
-    const passwordHash = await hashPassword(password);
-
-    return tx.user.create({
-      data: {
-        email,
-        name,
-        passwordHash,
-        role: 'admin',
-      },
-    });
-  });
+  if (hasUsers()) throw new HttpError(409, 'Setup has already been completed');
+  const passwordHash = await hashPassword(password);
+  const user = createFirstAdmin({ email, name, passwordHash });
+  if (!user) throw new HttpError(409, 'Setup has already been completed');
 
   return {
     token: signToken({ sub: user.id, email: user.email, role: user.role }),

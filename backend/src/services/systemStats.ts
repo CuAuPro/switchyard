@@ -3,7 +3,7 @@ import os from 'os';
 import { promisify } from 'util';
 
 import { parseEnvironmentMetadata } from '../lib/environmentMetadata.js';
-import { prisma } from '../lib/prisma.js';
+import { listServicesWithEnvironments } from '../db/services.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -124,20 +124,7 @@ const buildContainerName = (serviceName: string, label: string) =>
 
 export const getSystemStats = async () => {
   const [cpuUsagePercent, diskUsage] = await Promise.all([sampleCpuUsagePercent(), readDiskUsage()]);
-  const services = await prisma.service.findMany({
-    select: {
-      id: true,
-      name: true,
-      environments: {
-        select: {
-          id: true,
-          label: true,
-          dockerImage: true,
-          metadata: true,
-        },
-      },
-    },
-  });
+  const services = listServicesWithEnvironments();
 
   const containers = await Promise.all(
     services.flatMap((service) =>

@@ -1,8 +1,7 @@
-ignoredBuiltDependencies:
-  - '@prisma/engines'
-  - '@scarf/scarf'
+onlyBuiltDependencies:
   - better-sqlite3
+ignoredBuiltDependencies:
+  - '@scarf/scarf'
   - core-js
   - esbuild
-  - prisma
   - unrs-resolver

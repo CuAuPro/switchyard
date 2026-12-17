@@ -4,12 +4,11 @@
 /coverage
 /build
 
-# Local databases & Prisma artifacts
+# Legacy local databases
 /dev.db
 /dev.db-journal
 switchyard.db
 /switchyard.db-journal
-/prisma/migrations/**/README.md
 
 # Environment files
 .env

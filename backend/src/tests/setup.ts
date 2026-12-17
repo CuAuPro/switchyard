@@ -1,47 +1,20 @@
-jest.mock('../lib/prisma', () => {
-  const deployments: unknown[] = [];
-  return {
-    prisma: {
-      service: {
-        findMany: jest.fn(async () => []),
-        create: jest.fn(),
-        update: jest.fn(),
-        findUnique: jest.fn(),
-      },
-      serviceEnvironment: {
-        updateMany: jest.fn(),
-        findMany: jest.fn(),
-      },
-      deployment: {
-        create: jest.fn(async (args: { data: unknown }) => {
-          deployments.push(args.data);
-          return args.data;
-        }),
-        findMany: jest.fn(),
-      },
-      switchEvent: {
-        create: jest.fn(),
-      },
-      activityEvent: {
-        create: jest.fn(),
-      },
-      user: {
-        count: jest.fn(),
-        create: jest.fn(),
-        findUnique: jest.fn(),
-      },
-      $transaction: jest.fn(),
-      $disconnect: jest.fn(),
-    },
-    disconnectPrisma: jest.fn(),
-  };
-});
+process.env.JWT_SECRET = 'switchyard-test-secret';
+process.env.DOCKER_NETWORK = 'test-network';
+process.env.ROUTER_DOMAIN = 'localhost';
+process.env.ROUTER_HTTP_PORT = '8080';
 
 jest.mock('../lib/caddyfile', () => ({
+  ...jest.requireActual('../lib/caddyfile'),
   regenerateCaddyfile: jest.fn(async () => 'mocked'),
+  routingStatus: jest.fn(() => 'ready'),
+  applyTrafficChange: jest.fn(async (_: unknown, commit: () => void) => commit()),
 }));
 
-afterAll(async () => {
-  const { disconnectPrisma } = await import('../lib/prisma');
-  await disconnectPrisma();
-});
+jest.mock('../lib/docker', () => ({
+  ...jest.requireActual('../lib/docker'),
+  getDockerContainerState: jest.fn(async () => 'running'),
+  inspectDockerContainerHealth: jest.fn(async () => 'healthy'),
+  resolveReleaseImage: jest.fn(async (image: string) => image + '@sha256:' + 'a'.repeat(64)),
+  ensureDockerContainer: jest.fn(async () => undefined),
+  ensureDockerComposeProject: jest.fn(async () => undefined),
+}));

@@ -10,7 +10,11 @@ export type ServiceEnvironment = {
     runtimeKind?: 'docker' | 'docker-compose';
     targetUrl: string;
     dockerImage?: string | null;
-    composeYaml?: string | null;
+    revision: string | null;
+    images: Array<{
+        name: string;
+        image: string;
+    }>;
     composeService?: string | null;
     composeProjectName?: string | null;
     composeRoutes?: Array<{
@@ -19,16 +23,13 @@ export type ServiceEnvironment = {
         alias: string;
     }>;
     status: 'unknown' | 'healthy' | 'degraded' | 'unhealthy' | 'draining';
-    weightPercent: number;
     isActive: boolean;
     lastLatencyMs?: number | null;
     lastCheckAt?: string | null;
     hostPort?: number | null;
     appPort?: number | null;
-    envVars?: {
-        [key: string]: string;
-    };
-    containerState?: 'running' | 'stopped' | null;
+    envKeys: Array<string>;
+    containerState?: 'running' | 'stopped' | 'unknown' | null;
     containerName?: string | null;
 };
 
@@ -63,8 +64,30 @@ export type Service = {
     healthCheckMode?: 'endpoint' | 'container' | 'disabled';
     healthEndpoint?: string | null;
     registryHost?: string | null;
-    registryUsername?: string | null;
     registryPasswordSet?: boolean;
+    activeTrafficId: string | null;
+    autoFailover: boolean;
+    healthFreshnessMs: number;
+    previousLiveSlot: string | null;
+    routingStatus: 'checking' | 'ready' | 'unavailable' | 'uncertain';
+    routes: Array<{
+        name: string;
+        kind: 'live' | 'preview' | 'slot';
+        slot: string;
+        host: string;
+        url: string;
+    }>;
+    operations: Array<{
+        id: string;
+        serviceId: string;
+        kind: string;
+        slot: string | null;
+        status: 'pending' | 'succeeded' | 'failed' | 'interrupted';
+        step: string;
+        error: string | null;
+        createdAt: string;
+        updatedAt: string;
+    }>;
     environments: Array<ServiceEnvironment>;
     deployments: Array<Deployment>;
     activities: Array<ServiceActivity>;
@@ -140,7 +163,6 @@ export type CreateServiceRequest = {
         composeYaml?: string;
         composeProjectName?: string;
         appPort?: number;
-        weightPercent?: number;
         envVars?: {
             [key: string]: string;
         };
@@ -151,6 +173,7 @@ export type CreateServiceRequest = {
  * Partial update for existing service metadata or environment configuration.
  */
 export type UpdateServiceRequest = {
+    autoFailover?: boolean;
     description?: string;
     repositoryUrl?: string;
     healthCheckMode?: 'endpoint' | 'container' | 'disabled';
@@ -160,15 +183,11 @@ export type UpdateServiceRequest = {
     registryPassword?: string;
     environments?: Array<{
         label: string;
-        runtimeKind?: 'docker' | 'docker-compose';
-        dockerImage?: string;
-        composeYaml?: string;
-        composeProjectName?: string;
         appPort?: number;
-        weightPercent?: number;
         envVars?: {
             [key: string]: string;
         };
+        removeEnvVars?: Array<string>;
     }>;
 };
 
@@ -177,11 +196,11 @@ export type UpdateServiceRequest = {
  */
 export type DeploymentRequest = {
     environmentLabel: string;
-    version: string;
-    dockerImage: string;
-    metadata?: {
-        [key: string]: unknown;
-    };
+    bothSlots?: boolean;
+    version?: string;
+    dockerImage?: string;
+    composeYaml?: string;
+    appPort?: number;
 };
 
 /**
@@ -190,6 +209,7 @@ export type DeploymentRequest = {
 export type SwitchRequest = {
     toLabel: string;
     reason?: string;
+    allowUnverified?: boolean;
 };
 
 /**
@@ -369,6 +389,24 @@ export type DeleteApiServicesByServiceIdResponses = {
 
 export type DeleteApiServicesByServiceIdResponse = DeleteApiServicesByServiceIdResponses[keyof DeleteApiServicesByServiceIdResponses];
 
+export type GetApiServicesByServiceIdData = {
+    body?: never;
+    path: {
+        serviceId: string;
+    };
+    query?: never;
+    url: '/api/services/{serviceId}';
+};
+
+export type GetApiServicesByServiceIdResponses = {
+    /**
+     * App details
+     */
+    200: Service;
+};
+
+export type GetApiServicesByServiceIdResponse = GetApiServicesByServiceIdResponses[keyof GetApiServicesByServiceIdResponses];
+
 export type PatchApiServicesByServiceIdData = {
     body?: UpdateServiceRequest;
     path: {
@@ -400,8 +438,12 @@ export type PostApiServicesByServiceIdDeploymentsResponses = {
     /**
      * Deployment accepted
      */
-    202: unknown;
+    202: {
+        id: string;
+    };
 };
+
+export type PostApiServicesByServiceIdDeploymentsResponse = PostApiServicesByServiceIdDeploymentsResponses[keyof PostApiServicesByServiceIdDeploymentsResponses];
 
 export type PostApiServicesByServiceIdSwitchData = {
     body?: SwitchRequest;
@@ -499,3 +541,138 @@ export type DeleteApiServicesByServiceIdEnvironmentsByLabelResponses = {
 };
 
 export type DeleteApiServicesByServiceIdEnvironmentsByLabelResponse = DeleteApiServicesByServiceIdEnvironmentsByLabelResponses[keyof DeleteApiServicesByServiceIdEnvironmentsByLabelResponses];
+
+export type PostApiServicesPreflightData = {
+    body?: CreateServiceRequest;
+    path?: never;
+    query?: never;
+    url: '/api/services/preflight';
+};
+
+export type PostApiServicesPreflightResponses = {
+    /**
+     * Validated app and planned public routes
+     */
+    200: {
+        name: string;
+        routes: Array<{
+            live: string;
+            preview: string;
+        }>;
+    };
+};
+
+export type PostApiServicesPreflightResponse = PostApiServicesPreflightResponses[keyof PostApiServicesPreflightResponses];
+
+export type PostApiServicesByServiceIdDeploymentsRetryData = {
+    body?: never;
+    path: {
+        serviceId: string;
+    };
+    query?: never;
+    url: '/api/services/{serviceId}/deployments/retry';
+};
+
+export type PostApiServicesByServiceIdDeploymentsRetryResponses = {
+    /**
+     * Retry accepted
+     */
+    202: {
+        id: string;
+    };
+};
+
+export type PostApiServicesByServiceIdDeploymentsRetryResponse = PostApiServicesByServiceIdDeploymentsRetryResponses[keyof PostApiServicesByServiceIdDeploymentsRetryResponses];
+
+export type GetApiSystemRoutingData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/system/routing';
+};
+
+export type GetApiSystemRoutingResponses = {
+    /**
+     * Routing status
+     */
+    200: {
+        status: 'checking' | 'ready' | 'unavailable' | 'uncertain';
+    };
+};
+
+export type GetApiSystemRoutingResponse = GetApiSystemRoutingResponses[keyof GetApiSystemRoutingResponses];
+
+export type PostApiSystemRoutingReconcileData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/system/routing/reconcile';
+};
+
+export type PostApiSystemRoutingReconcileResponses = {
+    /**
+     * Routing status
+     */
+    200: {
+        status: 'checking' | 'ready' | 'unavailable' | 'uncertain';
+    };
+};
+
+export type PostApiSystemRoutingReconcileResponse = PostApiSystemRoutingReconcileResponses[keyof PostApiSystemRoutingReconcileResponses];
+
+export type GetApiServicesByServiceIdResourcesData = {
+    body?: never;
+    path: {
+        serviceId: string;
+    };
+    query?: never;
+    url: '/api/services/{serviceId}/resources';
+};
+
+export type GetApiServicesByServiceIdResourcesResponses = {
+    /**
+     * Slot resource totals and per-container samples with 30 minutes of shared SQLite history. A backend collector samples every 10 seconds independently of browser sessions. Rates are null until two samples are available.
+     */
+    200: {
+        timestamp: string;
+        history: Array<{
+            timestamp: string;
+            slots: Array<{
+                cpuPercent: number | null;
+                memoryBytes: number | null;
+                memoryLimitBytes: number | null;
+                networkRxBytesPerSecond: number | null;
+                networkTxBytesPerSecond: number | null;
+                diskReadBytesPerSecond: number | null;
+                diskWriteBytesPerSecond: number | null;
+                environmentId: string;
+            }>;
+        }>;
+        slots: Array<{
+            cpuPercent: number | null;
+            memoryBytes: number | null;
+            memoryLimitBytes: number | null;
+            networkRxBytesPerSecond: number | null;
+            networkTxBytesPerSecond: number | null;
+            diskReadBytesPerSecond: number | null;
+            diskWriteBytesPerSecond: number | null;
+            environmentId: string;
+            label: string;
+            containers: Array<{
+                cpuPercent: number | null;
+                memoryBytes: number | null;
+                memoryLimitBytes: number | null;
+                networkRxBytesPerSecond: number | null;
+                networkTxBytesPerSecond: number | null;
+                diskReadBytesPerSecond: number | null;
+                diskWriteBytesPerSecond: number | null;
+                id: string;
+                name: string;
+                service: string;
+                state: string;
+            }>;
+        }>;
+    };
+};
+
+export type GetApiServicesByServiceIdResourcesResponse = GetApiServicesByServiceIdResourcesResponses[keyof GetApiServicesByServiceIdResourcesResponses];

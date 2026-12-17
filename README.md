@@ -2,18 +2,19 @@
 
 Switchyard is a blue/green deployment control plane for containerized services.
 It combines:
-- a backend API (Node.js + Express + Prisma)
+- a backend API (Node.js, Express, and SQLite)
 - a frontend console (Angular)
 - Caddy-based traffic routing across two slots (`slot-a`, `slot-b`)
 
-![Switchyard Dashboard](images/user-interface.jpeg)
-
 ## What It Does
-- Registers one managed service with two deployment slots.
+- Creates apps from a Docker image or Compose file and deploys a release to preview.
+- Promotes a preview release after Caddy confirms the traffic switch. Keeps the previous release available for rollback.
 - Starts/stops slot containers via Docker CLI.
 - Routes live traffic to the active slot.
 - Exposes a stable public host and per-slot hosts.
 - Streams runtime updates to the UI over WebSockets.
+
+Each app's overview shows CPU, RAM, network, and disk trends for the last 30 minutes. The backend collects samples every 10 seconds, including when nobody is signed in, and stores them in SQLite. All browser sessions read the same history, which survives backend restarts. Samples older than 30 minutes are automatically removed; backend downtime appears as gaps in the charts.
 
 ## Routing Model
 For a service named `sample-api` and domain `localhost`:
@@ -30,81 +31,54 @@ Use this path when you want to run Switchyard without local Node builds. Product
 mkdir switchyard && cd switchyard
 curl -LO https://raw.githubusercontent.com/CuAuPro/switchyard/master/docker-compose.yml
 curl -LO https://raw.githubusercontent.com/CuAuPro/switchyard/master/.env.example
-mkdir -p scripts caddy
-curl -L https://raw.githubusercontent.com/CuAuPro/switchyard/master/scripts/init.sh -o scripts/init.sh
+mkdir -p caddy
 curl -L https://raw.githubusercontent.com/CuAuPro/switchyard/master/caddy/Caddyfile.template -o caddy/Caddyfile.template
-chmod +x scripts/init.sh
 cp .env.example .env
-cp caddy/Caddyfile.template caddy/Caddyfile
 ```
 
-2. Prepare env file.
-```bash
-cp .env.example .env
-# edit .env values for your environment (set JWT_SECRET, ROUTER_DOMAIN, image tag, etc.)
-# edit caddy/Caddyfile if you want custom TLS cert paths
-# Optional for generated routes: set CADDY_TLS_CERT_FILE and CADDY_TLS_KEY_FILE in .env
-```
+2. Set `JWT_SECRET` in `.env`. For production, replace `ROUTER_DOMAIN=localhost` with your deployment's base domain, for example `ROUTER_DOMAIN=apps.example.com`. This gives you `console.apps.example.com` and workload hostnames under `apps.example.com`. See the [environment variable reference](backend/README.md#environment-variable-reference) for optional settings.
 
-`caddy/Caddyfile` is local-only (gitignored). Commit shared defaults in `caddy/Caddyfile.template`.
-
-3. Initialize database + router.
-```bash
-# Linux/macOS
-./scripts/init.sh
-
-# Windows PowerShell
-powershell -ExecutionPolicy Bypass -File .\scripts\init.ps1
-```
-
-4. Start stack.
+3. Use an image built from this version, then start the stack. Switchyard creates and migrates its database on startup.
 ```bash
 docker compose up -d
 ```
 
-5. Open console.
-- Production compose default: `http://console.localhost:9000`
+4. Open the console.
+- For local testing, open `http://console.localhost:8080`. In production, use `console.<ROUTER_DOMAIN>` with your configured scheme and port.
 - Complete the first-run setup screen to create the initial admin account.
 
+## Upgrading from an older installation
+
+This version starts with an empty SQLite database on the `switchyard-data` volume. The legacy `backend/switchyard.db` file and existing workload containers are left in place. Create an admin again and register your workloads in the new instance.
+
 ## Local Development
-For full local development (build/test/edit backend + frontend), use:
+
+Copy `.env.example` to `.env` and set `JWT_SECRET`. From the repository root, install the backend and frontend dependencies.
 
 ```bash
-./scripts/init-local.sh
+pnpm --dir backend install
+pnpm --dir frontend install
 ```
 
-On Windows PowerShell, use:
+Start Caddy for local routing.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\init-local.ps1
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d caddy
 ```
 
-This script installs dependencies, uses the single root `.env`, temporarily overrides the backend runtime to target local host services, starts the shared Caddy service from `docker-compose.yml`, and syncs the generated router config through bootstrap.
+Start the backend and frontend in separate terminals.
 
-Example root `.env` values for host-local backend/frontend development:
-
-```env
-DATABASE_URL=file:./switchyard.db
-CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200
-CADDY_ADMIN_URL=http://localhost:2019
-ROUTER_TARGET_HOST=http://localhost
+```bash
+pnpm --dir backend dev
+pnpm --dir frontend start
 ```
 
-Example root `.env` values for local Docker testing or production-style compose:
-
-```env
-DATABASE_URL=file:./switchyard.db
-CONSOLE_TARGET_ORIGIN=http://frontend:80
-CADDY_ADMIN_URL=http://caddy:2019
-ROUTER_TARGET_HOST=http://host.docker.internal
-```
-
-For prebuilt production images, run `scripts/init.sh` first; it runs the backend bootstrap step before the stack comes up.
+Open `http://localhost:4200`. The backend applies SQLite migrations when it starts. To test routed workloads locally, follow the [Caddy setup for host development](backend/README.md#local-run).
 
 ## Compose Files
 - `docker-compose.yml`
   - Uses one prebuilt `switchyard` image that serves both API and console UI
-  - Exposes Caddy on `9000` (HTTP), `443` (HTTPS), `2019` (admin)
+  - Exposes Caddy on `8080` (HTTP) and `443` (HTTPS). The host-development override maps the admin port `2019` to localhost.
 
 ## Build and Publish Images
 ```bash
@@ -123,10 +97,10 @@ docker push cuaupro/switchyard:latest
 Set `SWITCHYARD_IMAGE` in `.env`, then restart compose.
 
 ## Troubleshooting
-- If Caddy routes are stale, check that `CADDY_ADMIN_URL` is reachable from the backend runtime and rerun `cd backend && pnpm run bootstrap`.
+- If Caddy routes are stale, restart Switchyard with `docker compose restart switchyard`.
 - If container start/stop fails inside Docker, verify `/var/run/docker.sock:/app/var/run/docker.sock` is not required; Switchyard expects the socket mounted at `/var/run/docker.sock`.
 - If compose-mode app start fails immediately, confirm the Docker Compose v2 plugin is installed on the host with `docker compose version`.
-- If Prisma migration/bootstrap fails in the production image, rerun `docker compose run --rm --entrypoint node switchyard dist/scripts/bootstrapSystem.js` and inspect the backend logs.
+- If database initialization fails, inspect the migration error with `docker compose logs switchyard`.
 
 ## Project Docs
 - Backend internals and API details: `backend/README.md`

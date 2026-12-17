@@ -11,7 +11,7 @@ export const openApiDocument = generator.generateDocument({
   openapi: '3.0.3',
   info: {
     title: 'Switchyard API',
-    version: '1.0.0',
+    version: '2.0.0',
     description: 'REST API for managing blue/green deployments and routing state.',
   },
   servers: [

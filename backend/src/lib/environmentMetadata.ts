@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { JsonObject, JsonValue } from '../db/models.js';
 
 export type ContainerState = 'running' | 'stopped';
 export type RuntimeKind = 'docker' | 'docker-compose';
@@ -22,9 +22,9 @@ export type EnvironmentMetadata = {
 };
 
 export const parseEnvironmentMetadata = (
-  metadata: Prisma.JsonValue | null | undefined,
+  metadata: JsonValue | null | undefined,
 ): EnvironmentMetadata => {
-  const value = (metadata as Prisma.JsonObject | null) ?? null;
+  const value = (metadata as JsonObject | null) ?? null;
   const hostPort = typeof value?.hostPort === 'number' ? value.hostPort : undefined;
   const appPort = typeof value?.appPort === 'number' ? value.appPort : undefined;
   const containerState =

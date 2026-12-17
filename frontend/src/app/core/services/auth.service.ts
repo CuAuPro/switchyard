@@ -46,7 +46,7 @@ export class AuthService {
     });
     client.interceptors.error.use((error, response, request) => {
       if (response?.status === 401 && this.shouldHandleUnauthorized(request)) {
-        void this.handleUnauthorized();
+        void this.expireSession();
       }
 
       return error;
@@ -106,9 +106,7 @@ export class AuthService {
         this.profileLoaded = true;
         this.persistSession({ token: this.token()!, role: data.role, name: data.name });
       },
-      error: () => {
-        this.logout();
-      },
+      error: () => { /* The interceptor handles expired sessions. */ },
     });
   }
 
@@ -140,10 +138,12 @@ export class AuthService {
     return this.router.url !== this.loginPath;
   }
 
-  private async handleUnauthorized() {
+  async expireSession() {
+    if (!this.token()) return;
+    const returnUrl = this.router.url;
     this.logout();
     await this.router.navigate([this.loginPath], {
-      queryParams: { reason: 'expired' },
+      queryParams: { reason: 'expired', returnUrl },
       replaceUrl: true,
     });
   }

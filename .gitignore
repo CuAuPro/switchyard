@@ -19,11 +19,11 @@ coverage/
 .env.*
 !.env.example
 
-# Prisma local databases
+# Legacy local databases
 backend/dev.db
 backend/switchyard.db
 
-# Switchyard generated compose files
+# Switchyard SQLite data and generated Compose files
 .switchyard/
 
 # Tooling caches

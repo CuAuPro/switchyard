@@ -1,1460 +1,541 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, signal } from '@angular/core';
-import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
-import { AvatarModule } from 'primeng/avatar';
-import { ButtonModule } from 'primeng/button';
-import { Card } from 'primeng/card';
-import { Dialog } from 'primeng/dialog';
-import { FloatLabel } from 'primeng/floatlabel';
-import { InputText } from 'primeng/inputtext';
-import { Message } from 'primeng/message';
-import { ProgressSpinner } from 'primeng/progressspinner';
-import { SelectButton } from 'primeng/selectbutton';
-import { Tag } from 'primeng/tag';
-import { Textarea } from 'primeng/textarea';
-import { Toolbar } from 'primeng/toolbar';
-import { Tooltip } from 'primeng/tooltip';
-import { Subscription } from 'rxjs';
-
-import { Service, ServiceEnvironment, EnvironmentStatus, ServiceActivity, RuntimeKind, HealthCheckMode } from '../../core/models/service.model';
-import { ApiService, UpdateServicePayload, CreateServicePayload, SystemStatsPayload, ContainerLogRecord } from '../../core/services/api.service';
+import { DatePipe, DecimalPipe, TitleCasePipe } from '@angular/common';
+import { Component, DestroyRef, ElementRef, OnInit, ViewChild, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { auditTime } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
+import { ApiService, ContainerLogRecord } from '../../core/services/api.service';
 import { RealtimeService } from '../../core/services/realtime.service';
-import { RealtimeEvent } from '../../core/models/events.model';
-import { SnackbarService, SnackbarVariant } from '../../core/services/snackbar.service';
+import { ReleaseDraftsService } from '../../core/services/release-drafts.service';
 import { ThemeService } from '../../core/services/theme.service';
-import { appEnv } from '../../core/config/app-env';
-import { AppInitModalComponent } from '../../shared/components/app-init-modal/app-init-modal.component';
-import { MonacoYamlEditorComponent } from '../../shared/components/monaco-yaml-editor/monaco-yaml-editor.component';
-import { ServiceMetadataModalComponent } from '../../shared/components/service-metadata-modal/service-metadata-modal.component';
+import { HealthCheckMode, RuntimeKind, Service, ServiceEnvironment } from '../../core/models/service.model';
+import type { SystemStats } from '../../rest-api';
+import type { ResourceMetrics, Resources } from '../../core/models/resources.model';
+import { ResourceTrendComponent } from '../../shared/components/resource-trend/resource-trend.component';
+
+type Screen = 'apps' | 'new' | 'app' | 'system';
+type Tab = 'overview' | 'history' | 'logs' | 'settings';
+type Review = { name: string; routes: { live: string; preview: string }[] };
+type Confirmation = {
+  title: string; description: string; label: string;
+  run: () => Promise<void>; danger?: boolean;
+};
 
 @Component({
-  selector: 'app-dashboard-page',
-  standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    ReactiveFormsModule,
-    AppInitModalComponent,
-    AvatarModule,
-    ButtonModule,
-    Card,
-    Dialog,
-    FloatLabel,
-    InputText,
-    Message,
-    MonacoYamlEditorComponent,
-    ProgressSpinner,
-    SelectButton,
-    ServiceMetadataModalComponent,
-    Tag,
-    Textarea,
-    Toolbar,
-    Tooltip,
-  ],
+  selector: 'app-dashboard',
+  imports: [DatePipe, DecimalPipe, TitleCasePipe, FormsModule, RouterLink, RouterLinkActive, ResourceTrendComponent],
   templateUrl: './dashboard.page.html',
   styleUrl: './dashboard.page.scss',
 })
-export class DashboardPageComponent implements OnInit, OnDestroy {
-  private static readonly SERVICE_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-  private static readonly SAMPLE_IMAGE = 'cuaupro/switchyard-sample:latest';
-  private static readonly SAMPLE_COMPOSE_SERVICE = 'app1';
-  systemStats = signal<SystemStatsPayload | null>(null);
-  systemStatsLoading = signal(false);
-  systemStatsError = signal<string | null>(null);
-  systemStatsCollapsed = signal(false);
-  services = signal<Service[]>([]);
-  loading = signal(false);
-  error = signal<string | null>(null);
-  creating = signal(false);
-  detailsSaving = signal(false);
-  deleting = signal(false);
-  envSaving = signal(new Set<string>());
-  envToggling = signal(new Set<string>());
-  activityCollapse = signal(new Set<string>());
-  serviceCollapse = signal(new Set<string>());
-  healthPulse = signal(new Set<string>());
-  createAdvancedOpen = signal(false);
-  createMetaOpen = signal(false);
-  createRegistryOpen = signal(false);
-  serviceForms = new Map<string, FormGroup>();
-  envForms = new Map<string, FormGroup>();
-  isOperator = signal(false);
-  createPanelOpen = signal(false);
-  createServiceForm: FormGroup;
-  metadataModal = signal<string | null>(null);
-  envConfigModal = signal<{ serviceId: string; environmentId: string } | null>(null);
-  logsModal = signal<{ serviceId: string; environmentId: string } | null>(null);
-  logRecords = signal<ContainerLogRecord[]>([]);
-  logTail = signal<100 | 500 | 1000>(100);
-  logSearch = signal('');
-  logLoading = signal(false);
-  logError = signal<string | null>(null);
-  logFollowing = signal(true);
-  logAutoScroll = signal(true);
-  stopProdModal = signal<{ serviceId: string; environmentLabel: string } | null>(null);
-  userPanelOpen = signal(false);
-  wsStatus = signal<'connecting' | 'open' | 'closed' | 'error'>('connecting');
-  wsStatusMessage = signal<string | null>(null);
-  private errorTimer: ReturnType<typeof setTimeout> | null = null;
-  private subscriptions: Subscription[] = [];
-  private pulseTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  private statsTimer: ReturnType<typeof setInterval> | null = null;
-  private logAbortController: AbortController | null = null;
-  private readonly statusStyles: Record<EnvironmentStatus, { label: string; className: string }> = {
-    healthy: { label: 'Healthy', className: 'status-healthy' },
-    degraded: { label: 'Degraded', className: 'status-degraded' },
-    unhealthy: { label: 'Unhealthy', className: 'status-unhealthy' },
-    draining: { label: 'Draining', className: 'status-draining' },
-    unknown: { label: 'Unknown', className: 'status-unknown' },
-  };
-  readonly themeOptions = [
-    { label: 'Light', value: 'light' as const },
-    { label: 'Dark', value: 'dark' as const },
-  ];
+export class DashboardPageComponent implements OnInit {
+  readonly auth = inject(AuthService);
+  readonly realtime = inject(RealtimeService);
+  readonly theme = inject(ThemeService);
+  private api = inject(ApiService);
+  private releaseDrafts = inject(ReleaseDraftsService);
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  private destroy = inject(DestroyRef);
+  @ViewChild('releaseDialog') private releaseDialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild('confirmDialog') private dialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild('logOutput') private logOutput?: ElementRef<HTMLDivElement>;
 
-  constructor(
-    private api: ApiService,
-    public auth: AuthService,
-    public theme: ThemeService,
-    private router: Router,
-    private realtime: RealtimeService,
-    private snackbar: SnackbarService,
-    private fb: FormBuilder,
-  ) {
-    this.createServiceForm = this.fb.nonNullable.group({
-      runtimeKind: ['docker' as RuntimeKind, Validators.required],
-      name: ['', [Validators.required, Validators.minLength(2), Validators.pattern(DashboardPageComponent.SERVICE_NAME_PATTERN)]],
-      description: [''],
-      repositoryUrl: [''],
-      healthCheckMode: ['container' as HealthCheckMode],
-      registryHost: [''],
-      registryUsername: [''],
-      registryPassword: [''],
-      dockerImage: [DashboardPageComponent.SAMPLE_IMAGE],
-      composeYaml: [''],
-      composeProjectName: [''],
-      appPort: [4000 as number | '', [Validators.min(1), Validators.max(65535)]],
-      healthEndpoint: [''],
-      envVarsText: [''],
+  screen: Screen = this.route.snapshot.data['screen'] ?? 'apps';
+  readonly tab = signal<Tab>('overview');
+  readonly apps = signal<Service[]>([]);
+  readonly service = signal<Service | null>(null);
+  readonly stats = signal<SystemStats | null>(null);
+  readonly resources = signal<ResourceMetrics | null>(null);
+  readonly resourcesError = signal('');
+  private resourcesLoading = false;
+  readonly loading = signal(true);
+  readonly busy = signal(false);
+  readonly error = signal('');
+  readonly feedback = signal('');
+  readonly stale = signal(false);
+  readonly query = signal('');
+  readonly review = signal<Review | null>(null);
+  readonly confirmation = signal<Confirmation | null>(null);
+  readonly canOperate = computed(() => ['admin', 'operator'].includes(this.auth.role() ?? 'viewer'));
+  readonly visibleApps = computed(() =>
+    this.apps().filter((app) => app.name.toLowerCase().includes(this.query().trim().toLowerCase()))
+      .sort((left, right) => Number(this.needsAttention(right)) - Number(this.needsAttention(left)) || left.name.localeCompare(right.name)),
+  );
+  readonly live = computed(() => this.service()?.environments.find((slot) => slot.isActive));
+  readonly preview = computed<ServiceEnvironment | undefined>(() => {
+    const slots = this.service()?.environments.filter((slot) => !slot.isActive) ?? [];
+    return slots.find((slot) => slot.revision) ?? slots[0];
+  });
+  readonly pending = computed(() => this.service()?.operations.find((operation) => operation.status === 'pending'));
+  readonly latest = computed(() => this.service()?.operations[0]);
+  readonly historyFilter = signal('all');
+  readonly history = computed(() => {
+    const app = this.service();
+    if (!app) return [];
+    return [
+      ...app.operations.map((operation) => ({
+        id: operation.id, type: 'operations', message: this.operationLabel(operation.kind) + (operation.slot ? ' · ' + this.slotLabel(operation.slot) : ''),
+        detail: operation.error ?? operation.step, state: operation.status, date: operation.createdAt,
+      })),
+      ...app.deployments.map((deployment) => ({
+        id: deployment.id, type: 'releases', message: deployment.version, detail: deployment.dockerImage ?? 'Docker Compose',
+        state: deployment.status, date: deployment.createdAt,
+      })),
+      ...app.activities.map((activity) => ({
+        id: activity.id, type: 'activity', message: activity.message, detail: activity.environmentLabel ?? '',
+        state: '', date: activity.createdAt,
+      })),
+    ].filter((entry) => this.historyFilter() === 'all' || this.historyFilter() === entry.type)
+      .sort((left, right) => right.date.localeCompare(left.date));
+  });
+
+  draft = {
+    name: '', description: '', runtime: 'docker' as RuntimeKind, image: '', port: 4000, yaml: '',
+    healthMode: 'container' as HealthCheckMode, healthPath: '', registryHost: '', registryUser: '',
+    registryPassword: '', variables: '',
+  };
+  private draftId?: string;
+  readonly releaseSlot = signal<ServiceEnvironment | null>(null);
+  release = { version: '', image: '', yaml: '', port: null as number | null };
+  settings = { description: '', healthMode: 'container' as HealthCheckMode, healthPath: '',
+    autoFailover: false, registryHost: '', registryUser: '', registryPassword: '' };
+  slotSettings = { slot: 'slot-a', variables: '', remove: [] as string[] };
+
+  readonly lines = signal<ContainerLogRecord[]>([]);
+  readonly logState = signal('Idle');
+  readonly logError = signal('');
+  readonly logSearch = signal('');
+  readonly logComponent = signal('');
+  readonly logSlot = signal('');
+  readonly logTail = signal(100);
+  readonly logComponents = computed(() => [...new Set(this.lines().map((line) => line.app))].sort());
+  readonly visibleLines = computed(() => this.lines().filter((line) =>
+    (!this.logComponent() || line.app === this.logComponent()) &&
+    `${line.app} ${line.message}`.toLowerCase().includes(this.logSearch().trim().toLowerCase())));
+  private logAbort?: AbortController;
+  private refreshTimer?: ReturnType<typeof setInterval>;
+  private resourcesTimer?: ReturnType<typeof setInterval>;
+  private request = 0;
+  private appId = '';
+
+  constructor() {
+    effect((onCleanup) => {
+      const error = this.error();
+      const feedback = this.feedback();
+      if (!error && !feedback) return;
+      const timer = setTimeout(() => {
+        this.error.set('');
+        this.feedback.set('');
+      }, 5000);
+      onCleanup(() => clearTimeout(timer));
     });
-    this.syncHealthEndpointControl(this.createServiceForm);
   }
 
   ngOnInit() {
-    if (!this.auth.token()) {
-      this.router.navigate(['/login']);
-      return;
-    }
-    this.loadData(true);
-    this.loadSystemStats(true);
-    this.statsTimer = setInterval(() => this.loadSystemStats(), 20000);
-    this.realtime.connect();
-    this.subscriptions.push(
-      this.realtime.events$.subscribe((event) => this.handleRealtimeEvent(event)),
-      this.realtime.status$.subscribe((status) => {
-        this.wsStatus.set(status.state);
-        this.wsStatusMessage.set(status.message ?? null);
-      }),
-    );
-  }
-
-  ngOnDestroy() {
-    this.stopLogStream();
-    if (this.errorTimer) {
-      clearTimeout(this.errorTimer);
-    }
-    this.pulseTimers.forEach((timer) => clearTimeout(timer));
-    this.pulseTimers.clear();
-    if (this.statsTimer) {
-      clearInterval(this.statsTimer);
-      this.statsTimer = null;
-    }
-    this.subscriptions.forEach((sub) => sub.unsubscribe());
-    this.subscriptions = [];
-  }
-
-  loadData(forceSpinner = false) {
-    const shouldShowSpinner = forceSpinner || this.services().length === 0;
-    if (shouldShowSpinner) {
-      this.loading.set(true);
-    }
-    this.isOperator.set(['admin', 'operator'].includes(this.auth.role() ?? 'viewer'));
-    this.api.getServices().subscribe({
-      next: (services) => {
-        this.services.set(services);
-        if (services.length === 0) {
-          this.createPanelOpen.set(true);
-        }
-        this.services().forEach((svc) => {
-          this.ensureServiceForm(svc);
-          this.toggleServiceFormState(svc);
-          svc.environments.forEach((env) => this.ensureEnvForm(env));
-        });
-        this.loading.set(false);
-        this.clearGlobalError();
-      },
-      error: (err) => {
-        this.setGlobalError('Unable to load services', err);
-        this.loading.set(false);
-      },
-    });
-  }
-
-  registerService() {
-    if (this.createServiceForm.invalid || this.creating()) return;
-    const {
-      name,
-      description,
-      repositoryUrl,
-      registryHost,
-      registryUsername,
-      registryPassword,
-      runtimeKind,
-      dockerImage,
-      composeYaml,
-      composeProjectName,
-      appPort,
-      healthEndpoint,
-      healthCheckMode,
-      envVarsText,
-    } =
-      this.createServiceForm.getRawValue();
-    const normalizedName =
-      runtimeKind === 'docker-compose'
-        ? this.buildComposeRecordName(composeProjectName, name)
-        : this.normalizeServiceName(name);
-    this.createServiceForm.get('name')?.patchValue(normalizedName, { emitEvent: false });
-    const appPortNum = this.normalizeOptionalPort(appPort);
-    const parsedEnvVars = this.parseEnvVarsText(envVarsText);
-    if (!this.hasValidRegistryCredentials(registryUsername, registryPassword)) {
-      this.setGlobalError('Provide both registry username and registry password, or leave both empty');
-      return;
-    }
-    this.creating.set(true);
-    const payload: CreateServicePayload = {
-      name: normalizedName,
-      description: description?.trim() || undefined,
-      healthCheckMode: this.normalizeHealthCheckMode(healthCheckMode, healthEndpoint),
-      environments: [
-        {
-          label: 'slot-a',
-          runtimeKind,
-          dockerImage: runtimeKind === 'docker' ? dockerImage : undefined,
-          composeYaml: runtimeKind === 'docker-compose' ? composeYaml?.trim() || undefined : undefined,
-          composeProjectName: runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
-          appPort: runtimeKind === 'docker' ? (appPortNum ?? 4000) : undefined,
-          weightPercent: 0,
-          envVars: parsedEnvVars,
-        },
-        {
-          label: 'slot-b',
-          runtimeKind,
-          dockerImage: runtimeKind === 'docker' ? dockerImage : undefined,
-          composeYaml: runtimeKind === 'docker-compose' ? composeYaml?.trim() || undefined : undefined,
-          composeProjectName: runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
-          appPort: runtimeKind === 'docker' ? (appPortNum ?? 4000) : undefined,
-          weightPercent: 100,
-          envVars: parsedEnvVars,
-        },
-      ],
+    const wentOffline = () => {
+      this.realtime.disconnect();
+      this.stale.set(true);
     };
-    const repoTrimmed = repositoryUrl?.trim();
-    if (repoTrimmed) {
-      payload.repositoryUrl = repoTrimmed;
-    }
-    const healthTrimmed = healthEndpoint?.trim();
-    if (healthTrimmed) {
-      payload.healthEndpoint = healthTrimmed;
-    }
-    const registryHostTrimmed = registryHost?.trim();
-    if (registryHostTrimmed) {
-      payload.registryHost = registryHostTrimmed;
-    }
-    const registryUsernameTrimmed = registryUsername?.trim();
-    if (registryUsernameTrimmed) {
-      payload.registryUsername = registryUsernameTrimmed;
-    }
-    const registryPasswordTrimmed = registryPassword?.trim();
-    if (registryPasswordTrimmed) {
-      payload.registryPassword = registryPasswordTrimmed;
-    }
-    this.api
-      .createService(payload)
-      .subscribe({
-        next: () => {
-          this.creating.set(false);
-          this.createServiceForm.reset({
-            runtimeKind: 'docker',
-            name: '',
-            description: '',
-            repositoryUrl: '',
-            healthCheckMode: 'container',
-            registryHost: '',
-            registryUsername: '',
-            registryPassword: '',
-            dockerImage: DashboardPageComponent.SAMPLE_IMAGE,
-            composeYaml: '',
-            composeProjectName: '',
-            appPort: 4000,
-            healthEndpoint: '',
-            envVarsText: '',
-          });
-          this.syncHealthEndpointControl(this.createServiceForm);
-          this.createAdvancedOpen.set(false);
-          this.createMetaOpen.set(false);
-          this.createRegistryOpen.set(false);
-          this.createPanelOpen.set(false);
-          this.loadData(true);
-        },
-        error: (err) => {
-          this.setGlobalError('Failed to register service', err);
-          this.creating.set(false);
-        },
-      });
+    const cameOnline = () => {
+      this.realtime.connect();
+      void this.refresh();
+    };
+    window.addEventListener('offline', wentOffline);
+    window.addEventListener('online', cameOnline);
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
+      const id = params.get('id') ?? '';
+      if (id !== this.appId) {
+        this.appId = id;
+        this.service.set(null);
+        this.resources.set(null);
+        this.resourcesError.set('');
+        this.release = this.releaseDrafts.get(id) ?? { version: '', image: '', yaml: '', port: null };
+        this.closeRelease();
+      }
+      const tab = params.get('tab') as Tab | null;
+      this.tab.set(tab && ['history', 'logs', 'settings'].includes(tab) ? tab : 'overview');
+      this.closeLogStream();
+      if (this.tab() === 'logs') this.logSlot.set('');
+      void this.refresh();
+      if (this.screen === 'app' && this.tab() === 'overview') void this.loadResources();
+    });
+    this.realtime.events$.pipe(auditTime(350), takeUntilDestroyed(this.destroy)).subscribe(() => {
+      if (this.screen === 'app' || this.screen === 'apps') void this.refresh();
+    });
+    this.realtime.connect();
+    this.resourcesTimer = setInterval(() => {
+      if (!document.hidden && this.screen === 'app' && this.tab() === 'overview') void this.loadResources();
+    }, 10000);
+    this.refreshTimer = setInterval(() => {
+      if (!document.hidden && (this.screen === 'system' || this.realtime.state() !== 'live' || this.pending())) void this.refresh();
+    }, 5000);
+    this.destroy.onDestroy(() => {
+      this.request++;
+      clearInterval(this.refreshTimer);
+      clearInterval(this.resourcesTimer);
+      this.closeLogStream();
+      window.removeEventListener('offline', wentOffline);
+      window.removeEventListener('online', cameOnline);
+    });
   }
 
-  saveServiceDetails(service: Service) {
-    const form = this.serviceForms.get(service.id);
-    if (!form) return;
-    this.detailsSaving.set(true);
-    const raw = form.getRawValue();
-    const payload: UpdateServicePayload = {};
-    if (typeof raw.description === 'string') {
-      payload.description = raw.description;
-    }
-    if (raw.repositoryUrl?.trim()) {
-      payload.repositoryUrl = raw.repositoryUrl.trim();
-    }
-    payload.healthCheckMode = this.normalizeHealthCheckMode(raw.healthCheckMode, raw.healthEndpoint);
-    if (raw.healthEndpoint?.trim()) {
-      payload.healthEndpoint = raw.healthEndpoint.trim();
-    }
-    if (typeof raw.registryHost === 'string') {
-      payload.registryHost = raw.registryHost.trim();
-    }
-    if (typeof raw.registryUsername === 'string') {
-      payload.registryUsername = raw.registryUsername.trim();
-    }
-    if (typeof raw.registryPassword === 'string' && raw.registryPassword.trim().length > 0) {
-      payload.registryPassword = raw.registryPassword.trim();
-    }
-    if (!this.hasValidRegistryCredentials(payload.registryUsername, payload.registryPassword)) {
-      this.setGlobalError('Provide both registry username and registry password, or leave both empty');
-      this.detailsSaving.set(false);
-      return;
-    }
-    this.api.updateService(service.id, payload).subscribe({
-      next: () => {
-        this.detailsSaving.set(false);
-        if (this.metadataModal() === service.id) {
-          this.closeMetadataModal();
+  async refresh() {
+    const current = ++this.request;
+    try {
+      if (this.screen === 'app') {
+        const app = await this.api.request<Service>(this.appPath());
+        if (current !== this.request) return;
+        const first = !this.service();
+        this.service.set(app);
+        if (first) this.populateSettings(app);
+        if (this.tab() === 'logs' && !this.logSlot()) {
+          const selected = this.route.snapshot.queryParamMap.get('slot');
+          this.selectLogSlot(app.environments.find((slot) => slot.label === selected)?.label
+            ?? app.environments.find((slot) => slot.isActive)?.label ?? app.environments[0]?.label ?? '');
         }
-        this.loadData();
-      },
-      error: (err) => {
-        this.setGlobalError('Failed to save service metadata', err);
-        this.detailsSaving.set(false);
-      },
-    });
-  }
-
-  startEnvironment(service: Service, environment: ServiceEnvironment) {
-    if (!this.isOperator() || !this.canStart(environment)) return;
-    this.setEnvToggling(environment.id, true);
-    this.api.startEnvironment(service.id, environment.label).subscribe({
-      next: () => {
-        this.setEnvToggling(environment.id, false);
-        this.loadData();
-      },
-      error: (err) => {
-        this.setEnvToggling(environment.id, false);
-        this.setGlobalError(`Failed to start ${environment.label}`, err);
-      },
-    });
-  }
-
-  stopEnvironment(service: Service, environment: ServiceEnvironment) {
-    if (!this.isOperator() || !this.canStop(environment)) return;
-    if (environment.isActive) {
-      this.stopProdModal.set({ serviceId: service.id, environmentLabel: environment.label });
-      return;
+      } else if (this.screen === 'apps') {
+        const apps = await this.api.request<Service[]>('/services');
+        if (current !== this.request) return;
+        this.apps.set(apps);
+      } else if (this.screen === 'system') {
+        const stats = await this.api.request<SystemStats>('/system/stats');
+        if (current !== this.request) return;
+        this.stats.set(stats);
+      }
+      if (current === this.request && this.stale()) {
+        this.stale.set(false);
+        this.error.set('');
+      }
+    } catch (error) {
+      if (current === this.request) {
+        this.stale.set(true);
+        this.error.set(this.errorMessage(error));
+      }
+    } finally {
+      if (current === this.request) this.loading.set(false);
     }
-    this.executeStopEnvironment(service, environment);
   }
 
-  confirmStopProd(service: Service, environment: ServiceEnvironment, rerouteFirst: boolean) {
-    if (!environment.isActive) {
-      this.executeStopEnvironment(service, environment);
-      return;
+  private appPath() { return '/services/' + encodeURIComponent(this.appId); }
+
+  async loadResources() {
+    if (this.resourcesLoading || !this.appId) return;
+    this.resourcesLoading = true;
+    const id = this.appId;
+    try {
+      const sample = await this.api.request<ResourceMetrics>(this.appPath() + '/resources');
+      if (id === this.appId) {
+        this.resources.set(sample);
+        this.resourcesError.set('');
+      }
+    } catch {
+      if (id === this.appId) this.resourcesError.set('Resource metrics unavailable');
+    } finally {
+      this.resourcesLoading = false;
     }
-    const target = this.rerouteTarget(service, environment);
-    if (rerouteFirst) {
-      if (!target) return;
-      this.setEnvToggling(environment.id, true);
-      this.api.switch(service.id, { toLabel: target.label }).subscribe({
-        next: () => {
-          this.closeStopProdModal();
-          this.api.stopEnvironment(service.id, environment.label).subscribe({
-            next: () => {
-              this.setEnvToggling(environment.id, false);
-              this.loadData();
-            },
-            error: (err) => {
-              this.setEnvToggling(environment.id, false);
-              this.setGlobalError(`Failed to stop ${environment.label}`, err);
-            },
-          });
-        },
-        error: (err) => {
-          this.setEnvToggling(environment.id, false);
-          this.setGlobalError(`Failed to reroute before stopping ${environment.label}`, err);
-        },
+  }
+
+  slotResources(id: string) { return this.resources()?.slots.find((slot) => slot.environmentId === id); }
+  resourceTrend(id: string, key: keyof Resources) {
+    return (this.resources()?.history ?? []).map((sample) => ({
+      timestamp: sample.timestamp,
+      value: sample.slots.find((slot) => slot.environmentId === id)?.[key] ?? null,
+    }));
+  }
+  cpuUsage(value: number | null) { return value === null ? '—' : value.toFixed(1) + '%'; }
+  bytes(value: number | null, rate = false) {
+    if (value === null) return '—';
+    const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+    const exponent = Math.min(4, Math.floor(Math.log(Math.max(1, value)) / Math.log(1024)));
+    return (value / 1024 ** exponent).toFixed(exponent ? 1 : 0) + ' ' + units[exponent] + (rate ? '/s' : '');
+  }
+  memoryUsage(value: Resources) {
+    return value.memoryBytes === null ? '—' : this.bytes(value.memoryBytes) + ' / ' + this.bytes(value.memoryLimitBytes);
+  }
+  private errorMessage(error: unknown) { return error instanceof Error ? error.message : 'Something went wrong. Try again.'; }
+  private async act(action: () => Promise<void>) {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.feedback.set('');
+    try { await action(); }
+    catch (error) { this.error.set(this.errorMessage(error)); }
+    finally { this.busy.set(false); }
+  }
+
+  private variables(text: string) {
+    return Object.fromEntries(text.split(/\r?\n/).flatMap((line) => {
+      if (!line.trim()) return [];
+      const match = /^([a-zA-Z_][a-zA-Z0-9_]*)=(.*)$/.exec(line);
+      if (!match) throw new Error('Use KEY=value for each environment variable.');
+      return [[match[1], match[2]]];
+    }));
+  }
+
+  private draftPayload() {
+    const app = this.draft;
+    const workload = app.runtime === 'docker'
+      ? { dockerImage: app.image.trim(), appPort: app.port }
+      : { composeYaml: app.yaml };
+    return {
+      name: app.name, description: app.description,
+      healthCheckMode: app.healthMode, healthEndpoint: app.healthMode === 'endpoint' ? app.healthPath : undefined,
+      registryHost: app.registryHost || undefined, registryUsername: app.registryUser || undefined,
+      registryPassword: app.registryPassword || undefined,
+      environments: ['slot-a', 'slot-b'].map((label) => ({
+        label, runtimeKind: app.runtime, ...workload, envVars: this.variables(app.variables),
+      })),
+    };
+  }
+
+  async createApp() {
+    await this.act(async () => {
+      const payload = this.draftPayload();
+      if (!this.review()) {
+        this.review.set(await this.api.request<Review>('/services/preflight', 'POST', payload));
+        return;
+      }
+      if (!this.draftId) this.draftId = (await this.api.request<Service>('/services', 'POST', payload)).id;
+      this.releaseDrafts.remember(this.draftId, {
+        version: '', image: this.draft.image, yaml: this.draft.yaml, port: this.draft.port,
       });
-      return;
-    }
-    this.closeStopProdModal();
-    this.executeStopEnvironment(service, environment);
+      await this.api.request('/services/' + encodeURIComponent(this.draftId) + '/deployments', 'POST', {
+        environmentLabel: 'slot-a', bothSlots: true,
+        dockerImage: this.draft.runtime === 'docker' ? this.draft.image.trim() : undefined,
+        composeYaml: this.draft.runtime === 'docker-compose' ? this.draft.yaml : undefined,
+      });
+      await this.router.navigate(['/apps', this.draftId]);
+    });
   }
 
-  closeStopProdModal() {
-    this.stopProdModal.set(null);
+  async uploadCompose(event: Event, target: 'draft' | 'release') {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    if (file.size > 64 * 1024) { this.error.set('Select a Compose file under 64 KB.'); return; }
+    await this.act(async () => {
+      this[target].yaml = await file.text();
+      if (target === 'draft') this.review.set(null);
+    });
   }
 
-  openLogsModal(service: Service, environment: ServiceEnvironment) {
-    this.logsModal.set({ serviceId: service.id, environmentId: environment.id });
-    this.logTail.set(100);
-    this.logSearch.set('');
-    this.logFollowing.set(true);
-    this.logAutoScroll.set(true);
-    this.restartLogStream(service, environment);
+  async deploy() {
+    const preview = this.releaseSlot();
+    if (!preview || preview.isActive) return;
+    await this.act(async () => {
+      this.releaseDrafts.remember(this.appId, this.release);
+      await this.api.request(this.appPath() + '/deployments', 'POST', {
+        environmentLabel: preview.label, version: this.release.version.trim() || undefined,
+        dockerImage: preview.runtimeKind === 'docker-compose' ? undefined : this.release.image.trim(),
+        composeYaml: preview.runtimeKind === 'docker-compose' ? this.release.yaml : undefined,
+        appPort: preview.runtimeKind === 'docker-compose' ? undefined : this.release.port ?? undefined,
+      });
+      this.closeRelease();
+      await this.refresh();
+    });
   }
 
-  closeLogsModal() {
-    this.stopLogStream();
-    this.logsModal.set(null);
-    this.logRecords.set([]);
-    this.logError.set(null);
+  openRelease(slot = this.preview()) {
+    if (!slot || slot.isActive) return;
+    this.release.port = slot.appPort ?? 4000;
+    this.releaseSlot.set(slot);
+    this.releaseDialog?.nativeElement.showModal();
   }
 
-  isLogsModalOpen(service: Service, environment: ServiceEnvironment) {
-    const modal = this.logsModal();
-    return modal?.serviceId === service.id && modal.environmentId === environment.id;
+  closeRelease() {
+    this.releaseDialog?.nativeElement.close();
+    this.releaseSlot.set(null);
   }
 
-  setLogTail(service: Service, environment: ServiceEnvironment, value: string) {
-    const tail = Number(value);
-    if (tail !== 100 && tail !== 500 && tail !== 1000) return;
-    this.logTail.set(tail);
-    this.restartLogStream(service, environment);
+  async retryRelease() {
+    await this.act(async () => {
+      await this.api.request(this.appPath() + '/deployments/retry', 'POST');
+      await this.refresh();
+    });
   }
 
-  refreshLogs(service: Service, environment: ServiceEnvironment) {
-    this.restartLogStream(service, environment);
+  slotLabel(label?: string | null) { return label === 'slot-a' ? 'Slot A' : label === 'slot-b' ? 'Slot B' : 'App'; }
+  healthLabel(slot: ServiceEnvironment) {
+    if (slot.containerState === 'unknown') return 'Runtime unreachable';
+    if (slot.containerState !== 'running') return 'Not running';
+    return slot.status === 'unknown' ? 'Unverified' : slot.status;
+  }
+  operationLabel(kind: string) {
+    return ({ deploy: 'Deploy', promote: 'Switch traffic', start: 'Start slot', stop: 'Stop slot',
+      remove: 'Remove container', delete: 'Delete app' } as Record<string, string>)[kind] ?? kind;
+  }
+  needsAttention(app: Service) {
+    return app.routingStatus === 'uncertain' || app.environments.some((slot) =>
+      slot.isActive && (slot.containerState !== 'running' || slot.status === 'unhealthy')) || app.operations[0]?.status === 'failed';
+  }
+  appPreview(app: Service) {
+    const slots = app.environments.filter((slot) => !slot.isActive);
+    const preview = slots.find((slot) => slot.revision) ?? slots[0];
+    return preview ? this.healthLabel(preview) : '—';
+  }
+  appRevision(app: Service) { return app.environments.find((slot) => slot.isActive)?.revision ?? '—'; }
+  appStatus(app: Service) {
+    if (app.routingStatus === 'uncertain') return 'Routing uncertain';
+    if (app.operations[0]?.status === 'pending') return 'In progress';
+    if (app.operations[0]?.status === 'failed') return this.operationLabel(app.operations[0].kind) + ' failed';
+    if (this.needsAttention(app)) return 'Needs attention';
+    return app.environments.some((slot) => slot.isActive) ? 'Live' : 'Awaiting promotion';
   }
 
-  toggleLogFollowing(service: Service, environment: ServiceEnvironment) {
-    if (this.logFollowing()) {
-      this.logFollowing.set(false);
-      this.stopLogStream();
-      return;
-    }
-    this.logFollowing.set(true);
-    this.restartLogStream(service, environment);
+  private readinessIsFresh(slot: ServiceEnvironment) {
+    return Boolean(slot.lastCheckAt && Date.now() - Date.parse(slot.lastCheckAt) <= (this.service()?.healthFreshnessMs ?? 60000));
   }
 
-  setLogAutoScroll(enabled: boolean) {
-    this.logAutoScroll.set(enabled);
-    if (enabled) this.scrollLogsToBottom();
+  isPromotable(slot: ServiceEnvironment) {
+    return slot.containerState === 'running' && !slot.isActive && !['unhealthy', 'degraded'].includes(slot.status) &&
+      (this.service()?.healthCheckMode !== 'endpoint' || (slot.status === 'healthy' && this.readinessIsFresh(slot)));
   }
 
-  setLogSearch(value: string) {
-    this.logSearch.set(value);
+  confirmPromotion(slot: ServiceEnvironment) {
+    const live = this.live();
+    const ready = slot.status === 'healthy' && this.readinessIsFresh(slot);
+    this.openConfirmation({
+      title: 'Route traffic to ' + this.slotLabel(slot.label) + '?',
+      description: `${live ? this.slotLabel(live.label) + ' (' + (live.revision ?? 'current release') + ')' : 'No live release'} → ${this.slotLabel(slot.label)} (${slot.revision ?? 'running release'}).${ready ? '' : ' Readiness is unverified.'}`,
+      label: ready ? 'Route traffic' : 'Route with unverified readiness',
+      run: async () => {
+        await this.api.request(this.appPath() + '/switch', 'POST', { toLabel: slot.label, allowUnverified: !ready });
+        this.feedback.set('Caddy confirmed the traffic switch.');
+        await this.refresh();
+      },
+    });
   }
 
-  filteredLogRecords() {
-    const query = this.logSearch().trim().toLowerCase();
-    if (!query) return this.logRecords();
-    return this.logRecords().filter((record) =>
-      [record.timestamp, record.slot, record.app, record.message].some((value) => value.toLowerCase().includes(query)),
-    );
+  slotAction(slot: ServiceEnvironment, action: 'start' | 'stop' | 'remove') {
+    this.openConfirmation({
+      title: `${this.operationLabel(action)}?`,
+      description: `This affects ${this.service()?.name}, ${this.slotLabel(slot.label)}.`,
+      label: this.operationLabel(action), danger: action === 'remove',
+      run: async () => {
+        const path = this.appPath() + '/environments/' + encodeURIComponent(slot.label);
+        await this.api.request(action === 'remove' ? path : path + '/' + action, action === 'remove' ? 'DELETE' : 'POST');
+        await this.refresh();
+      },
+    });
   }
 
+  deleteApp() {
+    this.openConfirmation({
+      title: 'Delete ' + this.service()?.name + '?',
+      description: 'This removes both managed slots, their routes, and this app’s history.',
+      label: 'Delete app', danger: true,
+      run: async () => {
+        await this.api.request(this.appPath(), 'DELETE');
+        await this.router.navigate(['/apps']);
+      },
+    });
+  }
+
+  private openConfirmation(confirmation: Confirmation) {
+    this.confirmation.set(confirmation);
+    this.dialog?.nativeElement.showModal();
+  }
+  closeConfirmation() { this.dialog?.nativeElement.close(); }
+  async confirmAction() {
+    const confirmation = this.confirmation();
+    this.closeConfirmation();
+    if (confirmation) await this.act(confirmation.run);
+  }
+
+  private populateSettings(app: Service) {
+    this.settings = { description: app.description ?? '', healthMode: app.healthCheckMode ?? 'container',
+      healthPath: app.healthEndpoint ?? '', autoFailover: app.autoFailover, registryHost: app.registryHost ?? '',
+      registryUser: '', registryPassword: '' };
+  }
+  async saveSettings(clearRegistry = false) {
+    await this.act(async () => {
+      const saved = await this.api.request<Service>(this.appPath(), 'PATCH', {
+        description: this.settings.description, healthCheckMode: this.settings.healthMode,
+        healthEndpoint: this.settings.healthMode === 'endpoint' ? this.settings.healthPath : undefined,
+        autoFailover: this.settings.healthMode === 'disabled' ? false : this.settings.autoFailover,
+        registryHost: this.settings.registryHost, registryUsername: clearRegistry ? '' : this.settings.registryUser || undefined,
+        registryPassword: clearRegistry ? '' : this.settings.registryPassword || undefined,
+      });
+      this.service.set(saved);
+      this.populateSettings(saved);
+      this.feedback.set('Settings saved.');
+    });
+  }
+  settingsSlot() { return this.service()?.environments.find((slot) => slot.label === this.slotSettings.slot); }
+  toggleKey(key: string, checked: boolean) {
+    this.slotSettings.remove = checked ? [...this.slotSettings.remove, key] : this.slotSettings.remove.filter((item) => item !== key);
+  }
+  async saveVariables() {
+    await this.act(async () => {
+      const updated = await this.api.request<Service>(this.appPath(), 'PATCH', {
+        environments: [{ label: this.slotSettings.slot, envVars: this.variables(this.slotSettings.variables),
+          removeEnvVars: this.slotSettings.remove }],
+      });
+      this.service.set(updated);
+      this.slotSettings.variables = '';
+      this.slotSettings.remove = [];
+      this.feedback.set('Environment variables saved.');
+    });
+  }
+  async reconcile() {
+    await this.act(async () => {
+      await this.api.request('/system/routing/reconcile', 'POST');
+      this.feedback.set('Caddy confirmed the saved routes.');
+      await this.refresh();
+    });
+  }
+
+  selectLogSlot(label: string) {
+    this.logSlot.set(label);
+    this.lines.set([]);
+    this.logComponent.set('');
+    this.followLogs();
+  }
+  closeLogStream() { this.logAbort?.abort(); this.logAbort = undefined; }
+  pauseLogs() { this.closeLogStream(); this.logState.set('Paused'); }
+  followLogs() {
+    this.closeLogStream();
+    const label = this.logSlot();
+    if (!label) return;
+    const controller = new AbortController();
+    this.logAbort = controller;
+    this.logState.set('Connecting');
+    this.logError.set('');
+    const path = this.appPath() + '/environments/' + encodeURIComponent(label) + '/logs?tail=' + this.logTail();
+    void this.api.streamLogs(path, controller.signal, (line) => {
+      if (controller.signal.aborted) return;
+      this.logState.set('Following');
+      const output = this.logOutput?.nativeElement;
+      const followsTail = output && output.scrollHeight - output.scrollTop - output.clientHeight < 48;
+      this.lines.update((items) => items.some((item) =>
+        item.timestamp === line.timestamp && item.app === line.app && item.message === line.message)
+        ? items : [...items, line].slice(-1500));
+      if (followsTail) requestAnimationFrame(() => { output.scrollTop = output.scrollHeight; });
+      if (line.error) this.logError.set(line.message);
+    }).then(() => {
+      if (!controller.signal.aborted) this.logState.set('Disconnected');
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) {
+        this.logState.set('Disconnected');
+        this.logError.set(this.errorMessage(error));
+      }
+    });
+  }
+  private logText() { return this.visibleLines().map((line) => `[${line.timestamp}] [${line.app}] ${line.message}`).join('\n'); }
   async copyLogs() {
-    await navigator.clipboard?.writeText(this.logText()).catch(() => undefined);
+    await this.act(async () => {
+      await navigator.clipboard.writeText(this.logText());
+      this.feedback.set('Logs copied.');
+    });
   }
-
-  downloadLogs(service: Service, environment: ServiceEnvironment) {
-    const blob = new Blob([this.logText()], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
+  downloadLogs() {
+    const url = URL.createObjectURL(new Blob([this.logText()], { type: 'text/plain' }));
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `${service.name}-${environment.label}-logs.txt`;
+    anchor.download = `${this.service()?.name}-${this.logSlot()}.log`;
     anchor.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-
-  logText() {
-    return this.filteredLogRecords().map((record) => `[${record.timestamp}] [${record.slot}] [${record.app}] ${record.message}`).join('\n');
-  }
-
-  private restartLogStream(service: Service, environment: ServiceEnvironment) {
-    this.stopLogStream();
-    this.logRecords.set([]);
-    this.logError.set(null);
-    this.logLoading.set(true);
-    const controller = new AbortController();
-    this.logAbortController = controller;
-    void this.api.streamEnvironmentLogs(service.id, environment.label, this.logTail(), controller.signal, (record) => {
-      if (this.logAbortController !== controller) return;
-      this.logLoading.set(false);
-      this.logRecords.update((records) => [...records, record].slice(-5000));
-      if (record.error) this.logError.set(record.message);
-      if (this.logAutoScroll()) this.scrollLogsToBottom();
-    }).then(() => {
-      if (this.logAbortController === controller) this.logLoading.set(false);
-    }).catch((error: unknown) => {
-      if (controller.signal.aborted || this.logAbortController !== controller) return;
-      this.logLoading.set(false);
-      this.logError.set(error instanceof Error ? error.message : 'Log stream ended unexpectedly.');
-    });
-  }
-
-  private stopLogStream() {
-    this.logAbortController?.abort();
-    this.logAbortController = null;
-    this.logLoading.set(false);
-  }
-
-  private scrollLogsToBottom() {
-    setTimeout(() => {
-      const consoleElement = document.getElementById('slot-log-console');
-      if (consoleElement) consoleElement.scrollTop = consoleElement.scrollHeight;
-    });
-  }
-
-  isStopProdModalOpen(service: Service, environment: ServiceEnvironment) {
-    const modal = this.stopProdModal();
-    return modal?.serviceId === service.id && modal.environmentLabel === environment.label;
-  }
-
-  rerouteTarget(service: Service, environment: ServiceEnvironment) {
-    return service.environments.find((candidate) => candidate.id !== environment.id && this.canRouteTraffic(candidate)) ?? null;
-  }
-
-  stopProdMessage(service: Service, environment: ServiceEnvironment) {
-    const target = this.rerouteTarget(service, environment);
-    if (target) {
-      return `Stop active ${this.slotName(environment)} and reroute traffic to ${this.slotName(target)} first?`;
-    }
-    return `Stop active ${this.slotName(environment)}? No running standby slot is available for reroute.`;
-  }
-
-  private executeStopEnvironment(service: Service, environment: ServiceEnvironment) {
-    this.setEnvToggling(environment.id, true);
-    this.api.stopEnvironment(service.id, environment.label).subscribe({
-      next: () => {
-        this.setEnvToggling(environment.id, false);
-        this.closeStopProdModal();
-        this.loadData();
-      },
-      error: (err) => {
-        this.setEnvToggling(environment.id, false);
-        this.setGlobalError(`Failed to stop ${environment.label}`, err);
-      },
-    });
-  }
-
-  removeEnvironment(service: Service, environment: ServiceEnvironment) {
-    if (!this.isOperator() || !this.canRemove(environment)) return;
-    this.setEnvToggling(environment.id, true);
-    this.api.removeEnvironment(service.id, environment.label).subscribe({
-      next: () => {
-        this.setEnvToggling(environment.id, false);
-        this.loadData();
-      },
-      error: (err) => {
-        this.setEnvToggling(environment.id, false);
-        this.setGlobalError(`Failed to remove ${environment.label}`, err);
-      },
-    });
-  }
-
-  updateEnvironment(service: Service, environment: ServiceEnvironment) {
-    const form = this.envForms.get(environment.id);
-    if (!form?.valid || !this.canEdit(environment)) return;
-    this.setEnvSaving(environment.id, true);
-    const { runtimeKind, dockerImage, composeYaml, composeProjectName, appPort, envVarsText } =
-      form.getRawValue();
-    const parsedEnvVars = this.parseEnvVarsText(envVarsText);
-    this.api
-      .updateService(service.id, {
-        environments: [
-          {
-            label: environment.label,
-            runtimeKind,
-            dockerImage: runtimeKind === 'docker' ? dockerImage : undefined,
-            composeYaml: runtimeKind === 'docker-compose' ? composeYaml?.trim() || undefined : undefined,
-            composeProjectName: runtimeKind === 'docker-compose' ? composeProjectName?.trim() || undefined : undefined,
-            appPort: runtimeKind === 'docker' ? (this.normalizeOptionalPort(appPort) ?? 4000) : undefined,
-            envVars: parsedEnvVars,
-          },
-        ],
-      })
-      .subscribe({
-        next: () => {
-          this.setEnvSaving(environment.id, false);
-          this.closeEnvConfigModal();
-          this.loadData();
-        },
-        error: (err) => {
-          this.setEnvSaving(environment.id, false);
-          this.setGlobalError(`Failed to update ${environment.label}`, err);
-        },
-      });
-  }
-
-  deleteService(service: Service) {
-    if (!this.isOperator()) return;
-    const confirmed = window.confirm(
-      `Delete ${service.name}? This stops and removes both slot-a/slot-b containers.`,
-    );
-    if (!confirmed) return;
-    this.deleting.set(true);
-    this.api.deleteService(service.id).subscribe({
-      next: () => {
-        this.deleting.set(false);
-        this.loadData(true);
-      },
-      error: (err) => {
-        this.deleting.set(false);
-        this.setGlobalError('Failed to delete service', err);
-      },
-    });
-  }
-
-  switchTraffic(service: Service, label: string) {
-    if (!this.isOperator()) return;
-    const env = service.environments.find((e) => e.label === label);
-    if (!env || !this.canRouteTraffic(env)) return;
-    this.api
-      .switch(service.id, { toLabel: label })
-      .subscribe({
-        next: () => this.loadData(),
-        error: (err) => this.setGlobalError(`Failed to switch to ${label}`, err),
-      });
-  }
-
-  logout() {
-    this.userPanelOpen.set(false);
-    this.auth.logout();
-    this.router.navigate(['/login']);
-  }
-
-  setTheme(theme: 'light' | 'dark') {
-    this.theme.setTheme(theme);
-  }
-
-  toggleUserPanel() {
-    this.userPanelOpen.set(!this.userPanelOpen());
-  }
-
-  closeUserPanel() {
-    this.userPanelOpen.set(false);
-  }
-
-  trackById(_index: number, svc: Service) {
-    return svc.id;
-  }
-
-  statusLabel(status: EnvironmentStatus) {
-    return this.statusStyles[status]?.label ?? 'Unknown';
-  }
-
-  statusClass(status: EnvironmentStatus) {
-    return this.statusStyles[status]?.className ?? 'status-unknown';
-  }
-
-  statusSeverity(status: EnvironmentStatus) {
-    if (status === 'healthy') return 'success';
-    if (status === 'degraded') return 'warn';
-    if (status === 'unhealthy') return 'danger';
-    if (status === 'draining') return 'info';
-    return 'secondary';
-  }
-
-  wsSeverity() {
-    if (this.wsStatus() === 'open') return 'success';
-    if (this.wsStatus() === 'connecting') return 'warn';
-    return 'danger';
-  }
-
-  userInitials() {
-    const name = this.auth.name()?.trim();
-    if (!name) return 'SY';
-    const parts = name.split(/\s+/).filter(Boolean);
-    return parts.slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'SY';
-  }
-
-  slotRoleSeverity(_env: ServiceEnvironment): 'secondary' {
-    return 'secondary';
-  }
-
-  slotRoleClass(env: ServiceEnvironment) {
-    return env.isActive ? 'tag-slot-prod' : 'tag-slot-staging';
-  }
-
-  containerStateSeverity(_state: 'running' | 'stopped' | 'missing'): 'secondary' {
-    return 'secondary';
-  }
-
-  containerStateClassName(state: 'running' | 'stopped' | 'missing') {
-    if (state === 'running') return 'tag-state-running';
-    if (state === 'stopped') return 'tag-state-stopped';
-    return 'tag-state-missing';
-  }
-
-  environmentStatusClass(status: EnvironmentStatus, pulsing: boolean) {
-    const classes = [`tag-health-${status}`];
-    if (pulsing) {
-      classes.push('health-pulse');
-    }
-    return classes.join(' ');
-  }
-
-  openCreatePanel() {
-    if (!this.isOperator()) return;
-    this.createPanelOpen.set(true);
-    this.onCreateRuntimeChange();
-  }
-
-  closeCreatePanel() {
-    this.createPanelOpen.set(false);
-    this.createAdvancedOpen.set(false);
-    this.createMetaOpen.set(false);
-    this.createRegistryOpen.set(false);
-  }
-
-  slotName(env: ServiceEnvironment) {
-    if (env.label === 'slot-a') return 'Slot A';
-    if (env.label === 'slot-b') return 'Slot B';
-    return `Slot ${env.label}`;
-  }
-
-  slotRole(env: ServiceEnvironment) {
-    return env.isActive ? 'PROD' : 'STAGING';
-  }
-
-  orderedEnvironments(service: Service) {
-    const rank = (label: string) => {
-      if (label === 'slot-a') return 0; // Slot A
-      if (label === 'slot-b') return 1; // Slot B
-      return 2;
-    };
-    return [...service.environments].sort((a, b) => rank(a.label) - rank(b.label));
-  }
-
-  canEdit(env: ServiceEnvironment) {
-    return env.containerState === 'stopped';
-  }
-
-  canEditService(service: Service) {
-    return service.environments.every((env) => env.containerState === 'stopped');
-  }
-
-  canStart(env: ServiceEnvironment) {
-    return env.containerState === 'stopped';
-  }
-
-  canStop(env: ServiceEnvironment) {
-    return env.containerState === 'running';
-  }
-
-  canRemove(env: ServiceEnvironment) {
-    return env.containerState === 'stopped';
-  }
-
-  canRouteTraffic(env: ServiceEnvironment) {
-    return env.containerState === 'running' && !env.isActive;
-  }
-
-  routeTooltip(env: ServiceEnvironment) {
-    if (env.isActive) return 'Already receiving traffic';
-    if (env.containerState !== 'running') return 'Start the container first';
-    if (!this.isOperator()) return 'Operator role required';
-    return '';
-  }
-
-  startTooltip(env: ServiceEnvironment) {
-    if (env.containerState === 'running') {
-      return env.runtimeKind === 'docker-compose' ? 'Compose stack already running' : 'Container already running';
-    }
-    return '';
-  }
-
-  stopTooltip(env: ServiceEnvironment) {
-    if (env.containerState !== 'running') {
-      return env.runtimeKind === 'docker-compose' ? 'Start the compose stack first' : 'Start the container first';
-    }
-    if (env.isActive) {
-      return 'Stopping the active slot requires confirmation';
-    }
-    return env.runtimeKind === 'docker-compose'
-      ? 'Stop the compose project but keep its config for later restart'
-      : 'Stop container but keep it for later restart';
-  }
-
-  removeTooltip(env: ServiceEnvironment) {
-    if (!this.isOperator()) return 'Operator role required';
-    if (env.containerState !== 'stopped') {
-      return env.runtimeKind === 'docker-compose'
-        ? 'Stop compose stack before removing it'
-        : 'Stop container before removing it';
-    }
-    return env.runtimeKind === 'docker-compose' ? 'Remove stopped compose stack' : 'Remove stopped container';
-  }
-
-  serviceEditTooltip(service: Service) {
-    if (this.canEditService(service)) return '';
-    return 'Stop both slots to edit metadata';
-  }
-
-  isEnvSaving(envId: string) {
-    return this.envSaving().has(envId);
-  }
-
-  isEnvToggling(envId: string) {
-    return this.envToggling().has(envId);
-  }
-
-
-  activitySlotLabel(activity: ServiceActivity) {
-    if (!activity.environmentLabel) return 'service';
-    if (activity.environmentLabel === 'slot-a') return 'Slot A';
-    if (activity.environmentLabel === 'slot-b') return 'Slot B';
-    return `Slot ${activity.environmentLabel}`;
-  }
-
-  activityActorLabel(activity: ServiceActivity) {
-    return activity.actorRole ?? 'system';
-  }
-
-  routeHost(service: Service, env: ServiceEnvironment) {
-    if (env.runtimeKind === 'docker-compose' && env.composeRoutes?.length) {
-      const primaryRoute = env.composeRoutes[0];
-      return this.composeRouteHost(primaryRoute.serviceName, env);
-    }
-    const domain = this.routerDomain();
-    const serviceName = this.publicServiceSlug(service);
-    if (env.isActive) {
-      return `${serviceName}.${domain}`;
-    }
-    if (env.label === 'slot-a' || env.label === 'slot-b') {
-      return `staging-${serviceName}.${domain}`;
-    }
-    return `${serviceName}.${domain}`;
-  }
-
-  loadSystemStats(forceSpinner = false) {
-    if (forceSpinner) {
-      this.systemStatsLoading.set(true);
-    }
-    this.api.getSystemStats().subscribe({
-      next: (stats) => {
-        this.systemStats.set(stats);
-        this.systemStatsError.set(null);
-        this.systemStatsLoading.set(false);
-      },
-      error: (err) => {
-        this.systemStatsLoading.set(false);
-        this.systemStatsError.set(this.extractErrorDetail(err) || 'Unable to load system stats');
-      },
-    });
-  }
-
-  toggleSystemStats() {
-    this.systemStatsCollapsed.set(!this.systemStatsCollapsed());
-  }
-
-  routeUrl(service: Service, env: ServiceEnvironment) {
-    const port = this.routerPort();
-    const portSuffix = port ? `:${port}` : '';
-    return `http://${this.routeHost(service, env)}${portSuffix}`;
-  }
-
-  routeLabel(service: Service, env: ServiceEnvironment) {
-    const port = this.routerPort();
-    const portSuffix = port ? `:${port}` : '';
-    return `${this.routeHost(service, env)}${portSuffix}`;
-  }
-
-  composeRouteHost(serviceName: string, env: ServiceEnvironment) {
-    const domain = this.routerDomain();
-    const serviceSlug = this.slugify(serviceName);
-    if (env.isActive) {
-      return `${serviceSlug}.${domain}`;
-    }
-    if (env.label === 'slot-a' || env.label === 'slot-b') {
-      return `staging-${serviceSlug}.${domain}`;
-    }
-    return `${serviceSlug}.${domain}`;
-  }
-
-  composeRouteUrl(serviceName: string, env: ServiceEnvironment) {
-    const port = this.routerPort();
-    const portSuffix = port ? `:${port}` : '';
-    return `http://${this.composeRouteHost(serviceName, env)}${portSuffix}`;
-  }
-
-  composeRouteLabel(serviceName: string, env: ServiceEnvironment) {
-    const port = this.routerPort();
-    const portSuffix = port ? `:${port}` : '';
-    return `${this.composeRouteHost(serviceName, env)}${portSuffix}`;
-  }
-
-  private publicServiceSlug(service: Service) {
-    return this.slugify(service.name);
-  }
-
-  toggleActivity(serviceId: string) {
-    const next = new Set(this.activityCollapse());
-    if (next.has(serviceId)) {
-      next.delete(serviceId);
-    } else {
-      next.add(serviceId);
-    }
-    this.activityCollapse.set(next);
-  }
-
-  isActivityCollapsed(serviceId: string) {
-    return this.activityCollapse().has(serviceId);
-  }
-
-  toggleServiceCard(serviceId: string) {
-    const next = new Set(this.serviceCollapse());
-    if (next.has(serviceId)) {
-      next.delete(serviceId);
-    } else {
-      next.add(serviceId);
-    }
-    this.serviceCollapse.set(next);
-  }
-
-  isServiceCollapsed(serviceId: string) {
-    return this.serviceCollapse().has(serviceId);
-  }
-
-  openMetadataModal(serviceId: string) {
-    this.metadataModal.set(serviceId);
-  }
-
-  closeMetadataModal() {
-    this.metadataModal.set(null);
-  }
-
-  isMetadataModalOpen(serviceId: string) {
-    return this.metadataModal() === serviceId;
-  }
-
-  openEnvConfigModal(service: Service, env: ServiceEnvironment) {
-    if (!this.isOperator() || !this.canEdit(env)) return;
-    this.ensureEnvForm(env);
-    this.envConfigModal.set({ serviceId: service.id, environmentId: env.id });
-  }
-
-  closeEnvConfigModal() {
-    this.envConfigModal.set(null);
-  }
-
-  isEnvConfigModalOpen(service: Service, env: ServiceEnvironment) {
-    const modal = this.envConfigModal();
-    return modal?.serviceId === service.id && modal.environmentId === env.id;
-  }
-
-  private setEnvSaving(envId: string, saving: boolean) {
-    const next = new Set(this.envSaving());
-    if (saving) {
-      next.add(envId);
-    } else {
-      next.delete(envId);
-    }
-    this.envSaving.set(next);
-  }
-
-  private setEnvToggling(envId: string, toggling: boolean) {
-    const next = new Set(this.envToggling());
-    if (toggling) {
-      next.add(envId);
-    } else {
-      next.delete(envId);
-    }
-    this.envToggling.set(next);
-  }
-
-  private ensureServiceForm(service: Service) {
-    if (!this.serviceForms.has(service.id)) {
-      this.serviceForms.set(
-        service.id,
-        this.fb.nonNullable.group({
-          description: [''],
-          repositoryUrl: [''],
-          healthCheckMode: ['container' as HealthCheckMode],
-          healthEndpoint: [''],
-          registryHost: [''],
-          registryUsername: [''],
-          registryPassword: [''],
-        }),
-      );
-    }
-    this.serviceForms.get(service.id)?.patchValue(
-      {
-        description: service.description ?? '',
-        repositoryUrl: service.repositoryUrl ?? '',
-        healthCheckMode: this.normalizeHealthCheckMode(service.healthCheckMode, service.healthEndpoint),
-        healthEndpoint: service.healthEndpoint ?? '',
-        registryHost: service.registryHost ?? '',
-        registryUsername: service.registryUsername ?? '',
-        registryPassword: '',
-      },
-      { emitEvent: false },
-    );
-    this.syncHealthEndpointControl(this.serviceForms.get(service.id)!);
-  }
-
-  private ensureEnvForm(env: ServiceEnvironment) {
-    if (!this.envForms.has(env.id)) {
-      this.envForms.set(
-        env.id,
-        this.fb.nonNullable.group({
-          runtimeKind: [(env.runtimeKind ?? 'docker') as RuntimeKind, Validators.required],
-          dockerImage: [''],
-          composeYaml: [''],
-          composeProjectName: [''],
-          appPort: [this.initialAppPortValue(env.runtimeKind, env.appPort), [Validators.min(1), Validators.max(65535)]],
-          envVarsText: [''],
-        }),
-      );
-    }
-    this.envForms.get(env.id)?.patchValue(
-      {
-        runtimeKind: (env.runtimeKind ?? 'docker') as RuntimeKind,
-        dockerImage: env.dockerImage ?? '',
-        composeYaml: env.composeYaml ?? '',
-        composeProjectName: env.composeProjectName ?? '',
-        appPort: this.initialAppPortValue(env.runtimeKind, env.appPort),
-        envVarsText: this.formatEnvVars(env.envVars),
-      },
-      { emitEvent: false },
-    );
-  }
-
-  runtimeKindLabel(kind?: RuntimeKind) {
-    return kind === 'docker-compose' ? 'docker compose' : 'docker';
-  }
-
-  onCreateRuntimeChange() {
-    this.syncRuntimePortValue(this.createServiceForm, this.createServiceForm.get('runtimeKind')?.value as RuntimeKind);
-    this.syncComposeExample(this.createServiceForm);
-    this.syncComposeRecordName();
-  }
-
-  onCreateNameInput() {
-    const nameControl = this.createServiceForm.get('name');
-    if (!nameControl) return;
-    const previousValue = String(nameControl.value ?? '');
-    const normalized = this.normalizeServiceName(previousValue);
-    if (normalized !== nameControl.value) {
-      nameControl.patchValue(normalized, { emitEvent: false });
-    }
-    this.syncComposeExample(this.createServiceForm, previousValue);
-  }
-
-  onCreateComposeIdentityChange() {
-    this.syncComposeRecordName();
-  }
-
-  onCreateHealthCheckModeChange() {
-    this.syncHealthEndpointControl(this.createServiceForm);
-  }
-
-  onServiceHealthCheckModeChange(serviceId: string) {
-    const form = this.serviceForms.get(serviceId);
-    if (!form) return;
-    this.syncHealthEndpointControl(form);
-  }
-
-  onEnvRuntimeChange(environmentId: string, serviceName: string) {
-    const form = this.envForms.get(environmentId);
-    if (!form) return;
-    this.syncRuntimePortValue(form, form.get('runtimeKind')?.value as RuntimeKind);
-    this.syncComposeExample(form, undefined, serviceName);
-  }
-
-  private parseEnvVarsText(raw: string): Record<string, string> | undefined {
-    const lines = raw
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0);
-    if (lines.length === 0) return undefined;
-    const envVars: Record<string, string> = {};
-    for (const line of lines) {
-      const separatorIndex = line.indexOf('=');
-      if (separatorIndex <= 0) continue;
-      const key = line.slice(0, separatorIndex).trim();
-      const value = line.slice(separatorIndex + 1).trim();
-      if (!key) continue;
-      envVars[key] = value;
-    }
-    return Object.keys(envVars).length > 0 ? envVars : undefined;
-  }
-
-  private formatEnvVars(envVars?: Record<string, string> | null): string {
-    if (!envVars) return '';
-    return Object.entries(envVars)
-      .map(([key, value]) => `${key}=${value}`)
-      .join('\n');
-  }
-
-  private toggleServiceFormState(service: Service) {
-    const form = this.serviceForms.get(service.id);
-    if (!form) return;
-    if (this.canEditService(service)) {
-      form.enable({ emitEvent: false });
-    } else {
-      form.disable({ emitEvent: false });
-    }
-  }
-
-  private setGlobalError(message: string, error?: unknown) {
-    const detail = this.extractErrorDetail(error);
-    const composed = detail ? `${message}: ${detail}` : message;
-    this.error.set(composed);
-    if (this.errorTimer) {
-      clearTimeout(this.errorTimer);
-    }
-    this.errorTimer = setTimeout(() => {
-      this.error.set(null);
-      this.errorTimer = null;
-    }, 10000);
-  }
-
-  private clearGlobalError() {
-    if (this.errorTimer) {
-      clearTimeout(this.errorTimer);
-      this.errorTimer = null;
-    }
-    this.error.set(null);
-  }
-
-  private extractErrorDetail(error?: unknown) {
-    if (!error) return '';
-    if (error instanceof HttpErrorResponse) {
-      if (typeof error.error === 'string' && error.error.trim().length > 0) {
-        return `${error.status} ${error.statusText} - ${error.error}`;
-      }
-      if (error.error && typeof error.error === 'object' && 'message' in error.error) {
-        return `${error.status} ${error.statusText} - ${String(error.error.message)}`;
-      }
-      return `${error.status} ${error.statusText}`;
-    }
-    if (error instanceof Error) {
-      return error.message;
-    }
-    if (typeof error === 'string') {
-      return error;
-    }
-    return '';
-  }
-
-  private handleRealtimeEvent(event: RealtimeEvent) {
-    switch (event.type) {
-      case 'environment.health':
-        this.applyHealthEvent(event.payload);
-        break;
-      case 'deployment.created':
-      case 'service.switched':
-      case 'service.updated':
-      case 'service.deleted':
-        this.showRealtimeNotice(event);
-        this.loadData();
-        break;
-      default:
-        this.showRealtimeNotice(event);
-        break;
-    }
-  }
-
-  private applyHealthEvent(payload: { serviceId: string; environmentId: string; status: EnvironmentStatus; latencyMs?: number | null }) {
-    let updated = false;
-    const next = this.services().map((service) => {
-      if (service.id !== payload.serviceId) return service;
-      const environments = service.environments.map((env) => {
-        if (env.id !== payload.environmentId) return env;
-        updated = true;
-        return {
-          ...env,
-          status: payload.status,
-          lastLatencyMs: payload.latencyMs ?? null,
-          lastCheckAt: new Date().toISOString(),
-        };
-      });
-      return { ...service, environments };
-    });
-
-    if (updated) {
-      this.services.set(next);
-      this.pulseEnvironment(payload.environmentId);
-    } else {
-      this.loadData();
-    }
-  }
-
-  isEnvPulsing(environmentId: string) {
-    return this.healthPulse().has(environmentId);
-  }
-
-  private pulseEnvironment(environmentId: string) {
-    if (!environmentId) return;
-    const timer = this.pulseTimers.get(environmentId);
-    if (timer) {
-      clearTimeout(timer);
-    }
-    const next = new Set(this.healthPulse());
-    next.add(environmentId);
-    this.healthPulse.set(next);
-    const timeout = setTimeout(() => {
-      const updated = new Set(this.healthPulse());
-      updated.delete(environmentId);
-      this.healthPulse.set(updated);
-      this.pulseTimers.delete(environmentId);
-    }, 1600);
-    this.pulseTimers.set(environmentId, timeout);
-  }
-
-  private showRealtimeNotice(event: RealtimeEvent) {
-    const summary = this.describeEvent(event);
-    if (!summary) return;
-    this.snackbar.show(summary.title, {
-      detail: summary.details,
-      variant: summary.variant,
-    });
-  }
-
-  private describeEvent(event: RealtimeEvent): { title: string; details?: string; variant: SnackbarVariant } | null {
-    switch (event.type) {
-      case 'environment.health':
-        return null;
-      case 'deployment.created':
-        return {
-          title: `Deployment ${event.payload.version}`,
-          details: `Env: ${event.payload.environmentId ?? 'n/a'}`,
-          variant: 'info',
-        };
-      case 'service.switched':
-        return {
-          title: 'Traffic switched',
-          details: `Now serving ${event.payload.toLabel}`,
-          variant: 'success',
-        };
-      case 'service.updated':
-        return { title: 'Service updated', variant: 'info' };
-      case 'service.deleted':
-        return { title: 'Service deleted', details: event.payload.serviceId, variant: 'warning' };
-      default:
-        return null;
-    }
-  }
-
-  private routerDomain() {
-    return appEnv.routerDomain;
-  }
-
-  private routerPort() {
-    const { hostname, port } = window.location;
-    if (port && port !== '80' && port !== '443' && port !== '4200') {
-      return port;
-    }
-    if ((hostname === 'localhost' || hostname.endsWith('.localhost')) && port === '4200') {
-      return '9000';
-    }
-    return '';
-  }
-
-  private normalizeOptionalPort(raw: unknown) {
-    if (raw === null || raw === undefined || raw === '') return undefined;
-    const parsed = Number(raw);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
-  }
-
-  private normalizeHealthCheckMode(raw: unknown, healthEndpoint?: string | null): HealthCheckMode {
-    if (raw === 'endpoint' || raw === 'container' || raw === 'disabled') {
-      return raw;
-    }
-    return typeof healthEndpoint === 'string' && healthEndpoint.trim().length > 0 ? 'endpoint' : 'container';
-  }
-
-  private syncHealthEndpointControl(form: FormGroup) {
-    const endpointControl = form.get('healthEndpoint');
-    if (!endpointControl) return;
-    const mode = this.normalizeHealthCheckMode(form.get('healthCheckMode')?.value, endpointControl.value);
-    if (mode === 'endpoint') {
-      endpointControl.setValidators([Validators.required]);
-      endpointControl.enable({ emitEvent: false });
-      endpointControl.updateValueAndValidity({ emitEvent: false });
-      return;
-    }
-    endpointControl.clearValidators();
-    endpointControl.disable({ emitEvent: false });
-    endpointControl.updateValueAndValidity({ emitEvent: false });
-  }
-
-  private initialAppPortValue(runtimeKind?: RuntimeKind, appPort?: number | null) {
-    if (typeof appPort === 'number') return appPort;
-    return runtimeKind === 'docker-compose' ? '' : 4000;
-  }
-
-  private syncRuntimePortValue(form: FormGroup, runtimeKind?: RuntimeKind) {
-    const appPortControl = form.get('appPort');
-    if (!appPortControl) return;
-    const currentPort = this.normalizeOptionalPort(appPortControl.value);
-    if (runtimeKind === 'docker-compose') {
-      appPortControl.patchValue('', { emitEvent: false });
-      return;
-    }
-    if (!currentPort) {
-      appPortControl.patchValue(4000, { emitEvent: false });
-    }
-  }
-
-  private syncComposeExample(form: FormGroup, previousServiceName?: string, explicitServiceName?: string) {
-    const runtimeKind = form.get('runtimeKind')?.value as RuntimeKind | undefined;
-    if (runtimeKind !== 'docker-compose') return;
-    const composeYamlControl = form.get('composeYaml');
-    const dockerImageControl = form.get('dockerImage');
-    if (!composeYamlControl) return;
-
-    const rawServiceName =
-      explicitServiceName ??
-      String(form.get('name')?.value ?? '');
-    const serviceName = this.normalizeServiceName(rawServiceName);
-    const composeYaml = String(composeYamlControl.value ?? '').trim();
-    const image = String(dockerImageControl?.value ?? '').trim() || DashboardPageComponent.SAMPLE_IMAGE;
-    const previousNormalizedName = this.normalizeServiceName(previousServiceName ?? '');
-    const previousPrimaryName = previousNormalizedName || DashboardPageComponent.SAMPLE_COMPOSE_SERVICE;
-    const currentPrimaryName = serviceName || DashboardPageComponent.SAMPLE_COMPOSE_SERVICE;
-    const currentSampleYaml = this.buildSampleComposeYaml(image, currentPrimaryName);
-    const previousSampleYaml = this.buildSampleComposeYaml(image, previousPrimaryName);
-
-    if (!composeYaml || composeYaml === previousSampleYaml || composeYaml === currentSampleYaml) {
-      composeYamlControl.patchValue(this.buildSampleComposeYaml(image, currentPrimaryName), { emitEvent: false });
-    }
-  }
-
-  private syncComposeRecordName() {
-    const runtimeKind = this.createServiceForm.get('runtimeKind')?.value as RuntimeKind | undefined;
-    if (runtimeKind !== 'docker-compose') return;
-    const nameControl = this.createServiceForm.get('name');
-    if (!nameControl) return;
-    const composeProjectName = String(this.createServiceForm.get('composeProjectName')?.value ?? '');
-    const nextName = this.buildComposeRecordName(composeProjectName, String(nameControl.value ?? ''));
-    if (nextName !== nameControl.value) {
-      nameControl.patchValue(nextName, { emitEvent: false });
-    }
-  }
-
-  private buildComposeRecordName(composeProjectName: string, fallbackName?: string) {
-    return (
-      this.normalizeServiceName(composeProjectName) ||
-      this.normalizeServiceName(fallbackName ?? '') ||
-      'compose-stack'
-    );
-  }
-
-  private buildSampleComposeYaml(image: string, primaryServiceName: string) {
-    const secondaryServiceName =
-      primaryServiceName === 'app2'
-        ? 'app1'
-        : primaryServiceName.endsWith('1')
-          ? `${primaryServiceName.slice(0, -1)}2`
-          : `${primaryServiceName}-2`;
-    return [
-      'services:',
-      `  ${primaryServiceName}:`,
-      `    image: ${image}`,
-      '    expose:',
-      '      - "4000"',
-      `  ${secondaryServiceName}:`,
-      `    image: ${image}`,
-      '    expose:',
-      '      - "4001"',
-    ].join('\n');
-  }
-
-  private normalizeServiceName(value: string) {
-    return value
-      .trim()
-      .toLowerCase()
-      .replace(/đ/g, 'd')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '');
-  }
-
-  private slugify(value: string) {
-    return this.normalizeServiceName(value);
-  }
-
-  containerStats() {
-    const stats = this.systemStats();
-    if (!stats) return [];
-    return [...stats.docker.containers].sort((a, b) => {
-      const byService = a.serviceName.localeCompare(b.serviceName);
-      if (byService !== 0) return byService;
-      return a.environmentLabel.localeCompare(b.environmentLabel);
-    });
-  }
-
-  containerStateClass(state: 'running' | 'stopped' | 'missing') {
-    if (state === 'running') return 'status-healthy';
-    if (state === 'stopped') return 'status-degraded';
-    return 'status-unhealthy';
-  }
-
-  formatPercent(value: number | null | undefined, digits = 1) {
-    if (typeof value !== 'number' || Number.isNaN(value)) return 'n/a';
-    return `${value.toFixed(digits)}%`;
-  }
-
-  formatBytes(value: number | null | undefined) {
-    if (typeof value !== 'number' || value <= 0) return 'n/a';
-    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    let size = value;
-    let idx = 0;
-    while (size >= 1024 && idx < units.length - 1) {
-      size /= 1024;
-      idx += 1;
-    }
-    return `${size.toFixed(size >= 10 || idx === 0 ? 0 : 1)} ${units[idx]}`;
-  }
-
-  formatUptime(seconds: number | null | undefined) {
-    if (typeof seconds !== 'number' || seconds < 0) return 'n/a';
-    const days = Math.floor(seconds / 86400);
-    const hours = Math.floor((seconds % 86400) / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    if (days > 0) return `${days}d ${hours}h`;
-    if (hours > 0) return `${hours}h ${minutes}m`;
-    return `${minutes}m`;
-  }
-
-  private hasValidRegistryCredentials(username?: string, password?: string) {
-    const hasUsername = typeof username === 'string' && username.trim().length > 0;
-    const hasPassword = typeof password === 'string' && password.trim().length > 0;
-    return hasUsername === hasPassword;
-  }
-
+  toggleTheme() { this.theme.setTheme(this.theme.theme() === 'dark' ? 'light' : 'dark'); }
+  logout() { this.realtime.disconnect(); this.auth.logout(); void this.router.navigate(['/login']); }
 }

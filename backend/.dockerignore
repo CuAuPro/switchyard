@@ -14,5 +14,6 @@ pnpm-debug.log*
 Dockerfile.*
 /dev.db
 /switchyard.db
+.switchyard
 README.md
 **/*.tsbuildinfo

@@ -31,17 +31,16 @@ const healthUseContainerTargets = parseBoolean(
 
 export const env = {
   port: 4201,
-  databaseUrl: process.env.DATABASE_URL ?? 'file:./switchyard.db',
   jwtSecret: requiredJwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '1h',
   healthCheckIntervalMs: Number(process.env.HEALTH_CHECK_INTERVAL_MS ?? 30000),
   caddyAdminUrl: process.env.CADDY_ADMIN_URL ?? '',
   caddyTlsCertFile: process.env.CADDY_TLS_CERT_FILE?.trim() ?? '',
   caddyTlsKeyFile: process.env.CADDY_TLS_KEY_FILE?.trim() ?? '',
-  dockerAutostart: parseBoolean(process.env.DOCKER_AUTOSTART, true),
   dockerNetwork: process.env.DOCKER_NETWORK ?? '',
   routerTargetHost: (process.env.ROUTER_TARGET_HOST ?? 'http://localhost').replace(/\/$/, ''),
   routerDomain: (process.env.ROUTER_DOMAIN ?? 'localhost').replace(/^\./, ''),
+  routerHttpPort: Number(process.env.ROUTER_HTTP_PORT ?? (process.env.ROUTER_DOMAIN && process.env.ROUTER_DOMAIN !== 'localhost' ? 80 : 8080)),
   healthUseContainerTargets,
   portRangeStart: Number(process.env.PORT_RANGE_START ?? 4100),
   portRangeEnd: Number(process.env.PORT_RANGE_END ?? 4700),

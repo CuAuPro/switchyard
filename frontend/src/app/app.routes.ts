@@ -1,15 +1,71 @@
-import { Routes } from '@angular/router';
-import { dashboardGuard } from './core/guards/dashboard.guard';
+import { Component, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, Routes } from '@angular/router';
+import { AuthService } from './core/services/auth.service';
+import { SetupService } from './core/services/setup.service';
 import { LoginPageComponent } from './pages/login/login.page';
-import { loginGuard } from './core/guards/login.guard';
-import { DashboardPageComponent } from './pages/dashboard/dashboard.page';
 import { SetupPageComponent } from './pages/setup/setup.page';
-import { setupGuard } from './core/guards/setup.guard';
 
+export function consoleReturnUrl(value: string | null) {
+  return value && /^\/(apps(?:\/|\?|$)|system(?:\?|$))/.test(value) ? value : '/apps';
+}
+
+const entry = (page: 'apps' | 'login' | 'setup', url: string) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const setup = inject(SetupService);
+  return setup.loadStatus().then((initialized) => {
+    if (!initialized) return page === 'setup' || router.createUrlTree(['/setup']);
+    if (!auth.token()) return page === 'login' || router.createUrlTree(['/login'], { queryParams: { returnUrl: url } });
+    return page === 'apps' || router.createUrlTree(['/apps']);
+  }).catch(() => router.createUrlTree(['/unavailable'], { queryParams: { returnUrl: url } }));
+};
+
+@Component({
+  selector: 'app-unavailable',
+  template: `
+    <main class="entry-shell"><section class="entry-card">
+      <span class="entry-brand">Switchyard</span>
+      <h1>Can’t reach Switchyard</h1>
+      <p>Check that the backend is running, then try again.</p>
+      @if (error()) { <p class="feedback" role="alert">The backend is still unavailable.</p> }
+      <button class="primary" type="button" [disabled]="waiting()" (click)="retry()">
+        {{ waiting() ? 'Connecting…' : 'Try again' }}
+      </button>
+    </section></main>
+  `,
+})
+export class UnavailablePage {
+  private setup = inject(SetupService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  readonly waiting = signal(false);
+  readonly error = signal(false);
+  async retry() {
+    this.waiting.set(true);
+    this.error.set(false);
+    try {
+      await this.setup.loadStatus(true);
+      await this.router.navigateByUrl(consoleReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')));
+    } catch {
+      this.error.set(true);
+    } finally {
+      this.waiting.set(false);
+    }
+  }
+}
+
+const workspace = () => import('./pages/dashboard/dashboard.page').then((component) => component.DashboardPageComponent);
+const authGuard = (_route: unknown, state: { url: string }) => entry('apps', state.url);
 export const routes: Routes = [
-  { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-  { path: 'setup', component: SetupPageComponent, canActivate: [setupGuard] },
-  { path: 'login', component: LoginPageComponent, canActivate: [loginGuard] },
-  { path: 'dashboard', component: DashboardPageComponent, canActivate: [dashboardGuard] },
-  { path: '**', redirectTo: 'dashboard' },
+  { path: '', redirectTo: 'apps', pathMatch: 'full' },
+  { path: 'dashboard', redirectTo: 'apps', pathMatch: 'full' },
+  { path: 'login', component: LoginPageComponent, canActivate: [() => entry('login', '/apps')] },
+  { path: 'setup', component: SetupPageComponent, canActivate: [() => entry('setup', '/apps')] },
+  { path: 'unavailable', component: UnavailablePage },
+  { path: 'apps', loadComponent: workspace, canActivate: [authGuard], data: { screen: 'apps' } },
+  { path: 'apps/new', loadComponent: workspace, canActivate: [authGuard], data: { screen: 'new' } },
+  { path: 'apps/:id', loadComponent: workspace, canActivate: [authGuard], data: { screen: 'app' } },
+  { path: 'apps/:id/:tab', loadComponent: workspace, canActivate: [authGuard], data: { screen: 'app' } },
+  { path: 'system', loadComponent: workspace, canActivate: [authGuard], data: { screen: 'system' } },
+  { path: '**', redirectTo: 'apps' },
 ];

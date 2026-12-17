@@ -1,5 +1,5 @@
 export type EnvironmentStatus = 'unknown' | 'healthy' | 'degraded' | 'unhealthy' | 'draining';
-export type ContainerState = 'running' | 'stopped';
+export type ContainerState = 'running' | 'stopped' | 'unknown';
 export type UserRole = 'viewer' | 'operator' | 'admin';
 export type RuntimeKind = 'docker' | 'docker-compose';
 export type HealthCheckMode = 'endpoint' | 'container' | 'disabled';
@@ -10,7 +10,8 @@ export interface ServiceEnvironment {
   runtimeKind?: RuntimeKind;
   targetUrl: string;
   status: EnvironmentStatus;
-  weightPercent: number;
+  revision?: string | null;
+  images?: { name: string; image: string }[];
   isActive: boolean;
   lastLatencyMs?: number | null;
   dockerImage?: string | null;
@@ -24,7 +25,7 @@ export interface ServiceEnvironment {
   }>;
   hostPort: number | null;
   appPort: number | null;
-  envVars?: Record<string, string>;
+  envKeys?: string[];
   containerState: ContainerState;
   containerName: string;
   lastCheckAt?: string | null;
@@ -59,10 +60,32 @@ export interface Service {
   healthCheckMode?: HealthCheckMode | null;
   healthEndpoint?: string | null;
   registryHost?: string | null;
-  registryUsername?: string | null;
   registryPasswordSet?: boolean;
   activeTrafficId?: string | null;
+  autoFailover: boolean;
+  healthFreshnessMs: number;
+  previousLiveSlot?: string | null;
+  routingStatus: 'checking' | 'ready' | 'unavailable' | 'uncertain';
+  routes: AppRoute[];
+  operations: Operation[];
   environments: ServiceEnvironment[];
   deployments: Deployment[];
   activities: ServiceActivity[];
+}
+
+export interface AppRoute {
+  name: string;
+  kind: 'live' | 'preview' | 'slot';
+  slot: string;
+  url: string;
+}
+
+export interface Operation {
+  id: string;
+  kind: string;
+  slot: string | null;
+  status: 'pending' | 'succeeded' | 'failed' | 'interrupted';
+  step: string;
+  error: string | null;
+  createdAt: string;
 }

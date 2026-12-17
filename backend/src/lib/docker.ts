@@ -22,6 +22,7 @@ export type DockerRunOptions = {
   env?: Record<string, string>;
   network?: string;
   registryAuth?: DockerRegistryAuth;
+  preparedImage?: boolean;
 };
 
 export type DockerComposeOptions = {
@@ -40,8 +41,8 @@ export type DockerComposeOptions = {
 
 const runDockerCommand = async (args: string[]) => {
   await execFileAsync('docker', args).catch((error) => {
-    // Ignore non-zero exit for stop/rm commands when containers do not exist.
-    if (args[0] === 'stop' || (args[0] === 'rm' && args.includes('-f'))) {
+    if ((args[0] === 'stop' || args[0] === 'rm') &&
+        error instanceof Error && /no such (container|object)/i.test(error.message)) {
       return;
     }
     throw error;
@@ -57,6 +58,16 @@ const ensureComposePluginInstalled = async () => {
     );
   }
 };
+
+export async function checkRuntimeRequirements(compose: boolean, network: string) {
+  try {
+    await execFileAsync('docker', ['version', '--format', '{{.Server.Version}}'], { timeout: 5000 });
+    if (network) await execFileAsync('docker', ['network', 'inspect', network], { timeout: 5000 });
+  } catch {
+    throw new Error('Docker or the configured Docker network is unreachable.');
+  }
+  if (compose) await ensureComposePluginInstalled();
+}
 
 const resolveComposeFile = async (composeFile: string) => {
   const resolved = path.resolve(composeFile);
@@ -80,7 +91,7 @@ const ensureManagedComposeFile = async ({
   const composeRoot = path.resolve(process.cwd(), '.switchyard', 'compose-projects');
   await mkdir(composeRoot, { recursive: true });
   const composePath = path.join(composeRoot, `${projectName}.compose.yml`);
-  await writeFile(composePath, composeYaml, 'utf8');
+  await writeFile(composePath, composeYaml, { encoding: 'utf8', mode: 0o600 });
   return composePath;
 };
 
@@ -196,7 +207,7 @@ const ensureComposeOverrideFile = async ({
       : undefined,
   };
 
-  await writeFile(overridePath, YAML.stringify(overrideDocument), 'utf8');
+  await writeFile(overridePath, YAML.stringify(overrideDocument), { encoding: 'utf8', mode: 0o600 });
   return { overridePath, resolvedComposeFile };
 };
 
@@ -208,15 +219,8 @@ export const stopDockerContainer = async (name: string) => {
   await runDockerCommand(['stop', name]);
 };
 
-export const ensureDockerContainer = async ({
-  name,
-  image,
-  hostPort,
-  containerPort,
-  env = {},
-  network,
-  registryAuth,
-}: DockerRunOptions) => {
+export async function resolveReleaseImage(image: string, registryAuth?: DockerRegistryAuth) {
+  if (image.startsWith('-')) throw new Error('Invalid image reference.');
   if (registryAuth?.username && registryAuth?.password) {
     const args = ['login'];
     if (registryAuth.registry) args.push(registryAuth.registry);
@@ -239,8 +243,43 @@ export const ensureDockerContainer = async ({
       child.stdin.end();
     });
   }
-  // Always pull first so mutable tags like "latest" refresh before container recreation.
-  await execFileAsync('docker', ['pull', image]);
+  let downloaded = true;
+  try {
+    await execFileAsync('docker', ['pull', image]);
+  } catch {
+    downloaded = false;
+    if (!/^[a-z0-9][a-z0-9_.-]*:[a-zA-Z0-9_.-]+$/.test(image)) {
+      throw new Error(`Could not pull ${image}. Check the image tag and registry access.`);
+    }
+  }
+  let info: { RepoDigests?: string[]; Id: string };
+  try {
+    const { stdout } = await execFileAsync('docker', ['image', 'inspect', '--format', '{{json .}}', image]);
+    info = JSON.parse(stdout);
+  } catch {
+    throw new Error(`Image ${image} could not be resolved. Check that the tag exists.`);
+  }
+  if (!downloaded && info.RepoDigests?.length) throw new Error(`Could not refresh ${image} from its registry.`);
+  if (image.includes('@sha256:')) return image;
+  if (info.RepoDigests?.[0]) return info.RepoDigests[0];
+  const localTag = `switchyard-local:${info.Id.replace(/^sha256:/, '')}`;
+  await execFileAsync('docker', ['image', 'tag', info.Id, localTag]);
+  return localTag;
+}
+
+export const ensureDockerContainer = async ({
+  name,
+  image,
+  hostPort,
+  containerPort,
+  env = {},
+  network,
+  registryAuth,
+  preparedImage = false,
+}: DockerRunOptions) => {
+  const resolvedImage = preparedImage || image.startsWith('switchyard-local:')
+    ? image
+    : await resolveReleaseImage(image, registryAuth);
   await removeDockerContainer(name).catch(() => undefined);
 
   const envArgs = Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]);
@@ -249,20 +288,22 @@ export const ensureDockerContainer = async ({
   if (network) {
     args.push('--network', network);
   }
-  args.push(...envArgs, image);
-  await execFileAsync('docker', args);
+  args.push(...envArgs, resolvedImage);
+  await execFileAsync('docker', args).catch(() => {
+    throw new Error('Docker could not start the container. Check the image and port configuration.');
+  });
 };
 
 export const getDockerContainerState = async (
   name: string,
-): Promise<'running' | 'stopped' | 'missing'> => {
+): Promise<'running' | 'stopped' | 'missing' | 'unknown'> => {
   try {
     const { stdout } = await execFileAsync('docker', ['inspect', '--format', '{{.State.Status}}', name]);
     const status = stdout.trim().toLowerCase();
     if (status === 'running') return 'running';
     return 'stopped';
-  } catch {
-    return 'missing';
+  } catch (error) {
+    return error instanceof Error && /no such (container|object)/i.test(error.message) ? 'missing' : 'unknown';
   }
 };
 
@@ -301,8 +342,11 @@ export const ensureDockerComposeProject = async (options: DockerComposeOptions) 
     '-p',
     options.projectName,
     'up',
-    '-d',
-  ]);
+    '--wait',
+    '--wait-timeout',
+    '30',
+    '--remove-orphans',
+  ]).catch(() => { throw new Error('Docker Compose could not start the stack. Check its image, ports, and runtime configuration.'); });
 };
 
 export const stopDockerComposeProject = async (

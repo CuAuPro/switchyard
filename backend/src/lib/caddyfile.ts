@@ -1,9 +1,10 @@
-import type { Prisma } from '@prisma/client';
-import fetch from 'node-fetch';
+import { createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { env } from '../config/env.js';
 import { parseEnvironmentMetadata } from './environmentMetadata.js';
-import { prisma } from './prisma.js';
+import type { JsonValue, ServiceWithEnvironments } from '../db/models.js';
+import { listServicesWithEnvironments } from '../db/services.js';
 
 const sanitizeHost = (name: string) => name.toLowerCase().replace(/[^a-z0-9-]/g, '-');
 const ensureDomain = (value: string) => value.replace(/^\./, '') || 'localhost';
@@ -14,7 +15,7 @@ const tlsDirective = hasCustomTls ? `  tls ${env.caddyTlsCertFile} ${env.caddyTl
 
 const resolveProxyTarget = (environment: {
   targetUrl: string;
-  metadata: Prisma.JsonValue | null;
+  metadata: JsonValue | null;
 }) => {
   const meta = parseEnvironmentMetadata(environment.metadata);
   if (env.dockerNetwork && meta.containerName && meta.appPort) {
@@ -28,7 +29,7 @@ const resolveProxyTarget = (environment: {
 
 const buildHostBlock = (
   host: string,
-  environment: { label: string; targetUrl: string; metadata: Prisma.JsonValue | null },
+  environment: { label: string; targetUrl: string; metadata: JsonValue | null },
   proxyTargetOverride?: string,
 ) => {
   const siteLabel = host.startsWith('http://') || host.startsWith('https://') ? host : hasCustomTls ? `https://${host}` : `http://${host}`;
@@ -59,82 +60,56 @@ ${hasCustomTls ? '' : '  auto_https off\n'}
 `;
 };
 
-const buildComposeHostBlocks = (
-  environment: { label: string; targetUrl: string; metadata: Prisma.JsonValue | null },
-  routerDomain: string,
-  prefix?: string,
-) => {
-  const meta = parseEnvironmentMetadata(environment.metadata);
-  const routes = meta.composeRoutes ?? [];
-  return routes.map((route) => {
-    const serviceSlug = sanitizeHost(route.serviceName);
-    const host = prefix ? `${prefix}-${serviceSlug}.${routerDomain}` : `${serviceSlug}.${routerDomain}`;
-    return buildHostBlock(host, environment, `http://${route.alias}:${route.port}`);
-  });
+type Slot = ServiceWithEnvironments['environments'][number];
+export type PublicRoute = { name: string; kind: 'live' | 'preview' | 'slot'; slot: string; host: string; url: string };
+
+export const publicHostSlug = (app: string, endpoint?: string) =>
+  endpoint ? `${sanitizeHost(app)}--${sanitizeHost(endpoint)}` : sanitizeHost(app);
+
+export const publicUrl = (host: string) => {
+  const scheme = hasCustomTls ? 'https' : 'http';
+  const port = hasCustomTls ? 443 : env.routerHttpPort;
+  return `${scheme}://${host}${port !== (hasCustomTls ? 443 : 80) ? `:${port}` : ''}`;
 };
 
-export const buildCaddyfileContents = async () => {
-  const services = await prisma.service.findMany({ include: { environments: true } });
-  const blocks: string[] = [];
+function slotRoutes(appName: string, slot: Slot, kind: PublicRoute['kind']) {
+  const meta = parseEnvironmentMetadata(slot.metadata);
+  const routes = meta.composeRoutes ?? [];
+  const endpoints = routes.length
+    ? routes.map((route) => ({ name: route.serviceName, target: `http://${route.alias}:${route.port}` }))
+    : [{ name: appName, target: resolveProxyTarget(slot) }];
+  return endpoints.map(({ name, target }) => {
+    const slug = publicHostSlug(appName, endpoints.length > 1 ? name : undefined);
+    const prefix = kind === 'preview' ? 'staging-' : kind === 'slot' ? `${slot.label}-` : '';
+    const host = `${prefix}${slug}.${ensureDomain(env.routerDomain)}`;
+    const route: PublicRoute = { name, kind, slot: slot.label, host, url: publicUrl(host) };
+    return { route, target, slot };
+  });
+}
+
+function applicationRoutes(service: ServiceWithEnvironments, activeId = service.activeTrafficId) {
+  const live = service.environments.find((slot) => slot.id === activeId);
+  const preview = service.environments.find((slot) => slot.id !== activeId && slot.revision)
+    ?? service.environments.find((slot) => slot.id !== activeId);
+  return [
+    ...(live ? slotRoutes(service.name, live, 'live') : []),
+    ...(preview ? slotRoutes(service.name, preview, 'preview') : []),
+    ...service.environments.flatMap((slot) => slotRoutes(service.name, slot, 'slot')),
+  ];
+}
+
+export const publicRoutes = (service: ServiceWithEnvironments) =>
+  applicationRoutes(service).map(({ route }) => route);
+
+type RouteOverride = { serviceId: string; environmentId?: string };
+export const buildCaddyfileContents = async (override?: RouteOverride) => {
+  const services = listServicesWithEnvironments();
   const routerDomain = ensureDomain(env.routerDomain);
-  const consoleSubdomain = env.consoleSubdomain ? sanitizeHost(env.consoleSubdomain.replace(/^https?:\/\//i, '')) : '';
+  const consoleSubdomain = env.consoleSubdomain ? sanitizeHost(env.consoleSubdomain) : '';
   const consoleTarget = env.consoleTargetOrigin;
-
-  const buildHostname = (serviceSlug: string, prefix?: string) => {
-    if (prefix) {
-      return `${prefix}-${serviceSlug}.${routerDomain}`;
-    }
-    return `${serviceSlug}.${routerDomain}`;
-  };
-
-  for (const service of services) {
-    const slotA = service.environments.find((env) => env.label === SLOT_A_LABEL);
-    const slotB = service.environments.find((env) => env.label === SLOT_B_LABEL);
-    const activeTargets = service.environments.filter((env) => env.isActive);
-    const liveTarget = activeTargets[0] ?? slotB ?? slotA;
-    const standbyTarget = service.environments.find((env) => !env.isActive) ?? (liveTarget?.id === slotA?.id ? slotB : slotA);
-    const publicServiceSlug = sanitizeHost(service.name);
-
-    if (slotA) {
-      const slotAMeta = parseEnvironmentMetadata(slotA.metadata);
-      if (slotAMeta.runtimeKind === 'docker-compose' && slotAMeta.composeRoutes?.length) {
-        blocks.push(...buildComposeHostBlocks(slotA, routerDomain, SLOT_A_LABEL));
-      } else {
-        const slotAHost = buildHostname(publicServiceSlug, SLOT_A_LABEL);
-        blocks.push(buildHostBlock(slotAHost, slotA));
-      }
-    }
-
-    if (slotB) {
-      const slotBMeta = parseEnvironmentMetadata(slotB.metadata);
-      if (slotBMeta.runtimeKind === 'docker-compose' && slotBMeta.composeRoutes?.length) {
-        blocks.push(...buildComposeHostBlocks(slotB, routerDomain, SLOT_B_LABEL));
-      } else {
-        const slotBHost = buildHostname(publicServiceSlug, SLOT_B_LABEL);
-        blocks.push(buildHostBlock(slotBHost, slotB));
-      }
-    }
-
-    if (liveTarget) {
-      const liveMeta = parseEnvironmentMetadata(liveTarget.metadata);
-      if (liveMeta.runtimeKind === 'docker-compose' && liveMeta.composeRoutes?.length) {
-        blocks.push(...buildComposeHostBlocks(liveTarget, routerDomain));
-      } else {
-        const liveHost = buildHostname(publicServiceSlug);
-        blocks.push(buildHostBlock(liveHost, liveTarget));
-      }
-    }
-
-    if (standbyTarget) {
-      const standbyMeta = parseEnvironmentMetadata(standbyTarget.metadata);
-      if (standbyMeta.runtimeKind === 'docker-compose' && standbyMeta.composeRoutes?.length) {
-        blocks.push(...buildComposeHostBlocks(standbyTarget, routerDomain, 'staging'));
-      } else {
-        const stagingHost = buildHostname(publicServiceSlug, 'staging');
-        blocks.push(buildHostBlock(stagingHost, standbyTarget));
-      }
-    }
-  }
+  const blocks = services.filter((service) => override?.serviceId !== service.id || override.environmentId).flatMap((service) => applicationRoutes(
+    service, override?.serviceId === service.id ? override.environmentId : service.activeTrafficId,
+  ).map(({ route, target, slot }) => buildHostBlock(route.host, slot, target)));
 
   if (consoleSubdomain && consoleTarget) {
     const consoleHost = `${consoleSubdomain}.${routerDomain}`;
@@ -169,32 +144,82 @@ ${tlsDirective}  @api path /api/* /ws
 
   const globalBlock = buildGlobalBlock();
 
-  return `# Auto generated by Switchyard on ${new Date().toISOString()}
+  const revision = createHash('sha256').update(globalBlock + blocks.join('')).digest('hex');
+  return `# Switchyard routes
+# Revision: ${revision}
 ${globalBlock}
 :80 {
-  respond "Switchyard Caddy router is running" 200
+  respond "Switchyard Caddy router is running (${revision})" 200
 }
 
 ${blocks.join('\n')}
 `;
 };
 
-export const regenerateCaddyfile = async () => {
-  const contents = await buildCaddyfileContents();
+let queued: Promise<unknown> = Promise.resolve();
+let state: 'checking' | 'ready' | 'unavailable' | 'uncertain' = 'checking';
+export const routingStatus = () => state;
 
-  if (!env.caddyAdminUrl) {
-    throw new Error('CADDY_ADMIN_URL must be set to load the router via API.');
-  }
+function enqueue<T>(action: () => Promise<T>) {
+  const result = queued.then(action);
+  queued = result.catch(() => undefined);
+  return result;
+}
 
+async function pushConfig(override?: RouteOverride) {
+  if (!env.caddyAdminUrl) throw new Error('Caddy is not configured.');
   const adminEndpoint = `${env.caddyAdminUrl.replace(/\/$/, '')}/load?adapter=caddyfile`;
+  const contents = await buildCaddyfileContents(override);
+  const revision = /^# Revision: (.+)$/m.exec(contents)?.[1];
   const response = await fetch(adminEndpoint, {
     method: 'POST',
+    signal: AbortSignal.timeout(4000),
     headers: { 'Content-Type': 'text/caddyfile' },
     body: contents,
   });
-  if (!response.ok) {
-    throw new Error(`Caddy admin responded with ${response.status}`);
+  if (!response.ok) throw new Error(`Caddy rejected the configuration (HTTP ${response.status}).`);
+  const current = await fetch(new URL('/config/apps/http/servers', adminEndpoint), { signal: AbortSignal.timeout(4000) });
+  if (!revision || !current.ok || !(await current.text()).includes(revision)) {
+    throw new Error('Caddy could not confirm the requested configuration.');
   }
-  console.log(`[CADDY] Loaded router config via admin API (${adminEndpoint})`);
+  state = 'ready';
   return adminEndpoint;
-};
+}
+
+export const regenerateCaddyfile = () => enqueue(async () => {
+  try {
+    return await pushConfig();
+  } catch (error) {
+    if (state !== 'uncertain') state = 'unavailable';
+    throw error;
+  }
+});
+
+export const applyTrafficChange = (override: RouteOverride, commit: () => void) => enqueue(async () => {
+  try {
+    if (state === 'uncertain') await pushConfig();
+    await pushConfig(override);
+    commit();
+  } catch (error) {
+    state = 'uncertain';
+    try {
+      await pushConfig();
+    } catch {
+      // The confirmed database route will be reapplied before the next change.
+    }
+    throw error;
+  }
+});
+
+export async function synchronizeCaddyOnStartup() {
+  if (!env.caddyAdminUrl) return;
+  for (let attempt = 1; attempt <= 10; attempt += 1) {
+    try {
+      await regenerateCaddyfile();
+      return;
+    } catch (error) {
+      if (attempt === 10) throw error;
+      await delay(1000);
+    }
+  }
+}

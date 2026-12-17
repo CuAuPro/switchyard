@@ -2,7 +2,7 @@
 
 import type { Client, Options as Options2, TDataShape } from './client';
 import { client } from './client.gen';
-import type { DeleteApiServicesByServiceIdData, DeleteApiServicesByServiceIdEnvironmentsByLabelData, DeleteApiServicesByServiceIdEnvironmentsByLabelResponses, DeleteApiServicesByServiceIdResponses, GetApiAuthMeData, GetApiAuthMeResponses, GetApiServicesByServiceIdEnvironmentsByLabelLogsData, GetApiServicesByServiceIdEnvironmentsByLabelLogsResponses, GetApiServicesData, GetApiServicesResponses, GetApiSetupStatusData, GetApiSetupStatusResponses, GetApiSystemStatsData, GetApiSystemStatsResponses, PatchApiServicesByServiceIdData, PatchApiServicesByServiceIdResponses, PostApiAuthLoginData, PostApiAuthLoginResponses, PostApiServicesByServiceIdDeploymentsData, PostApiServicesByServiceIdDeploymentsResponses, PostApiServicesByServiceIdEnvironmentsByLabelStartData, PostApiServicesByServiceIdEnvironmentsByLabelStartResponses, PostApiServicesByServiceIdEnvironmentsByLabelStopData, PostApiServicesByServiceIdEnvironmentsByLabelStopResponses, PostApiServicesByServiceIdSwitchData, PostApiServicesByServiceIdSwitchResponses, PostApiServicesData, PostApiServicesResponses, PostApiSetupInitializeData, PostApiSetupInitializeResponses } from './types.gen';
+import type { DeleteApiServicesByServiceIdData, DeleteApiServicesByServiceIdEnvironmentsByLabelData, DeleteApiServicesByServiceIdEnvironmentsByLabelResponses, DeleteApiServicesByServiceIdResponses, GetApiAuthMeData, GetApiAuthMeResponses, GetApiServicesByServiceIdData, GetApiServicesByServiceIdEnvironmentsByLabelLogsData, GetApiServicesByServiceIdEnvironmentsByLabelLogsResponses, GetApiServicesByServiceIdResourcesData, GetApiServicesByServiceIdResourcesResponses, GetApiServicesByServiceIdResponses, GetApiServicesData, GetApiServicesResponses, GetApiSetupStatusData, GetApiSetupStatusResponses, GetApiSystemRoutingData, GetApiSystemRoutingResponses, GetApiSystemStatsData, GetApiSystemStatsResponses, PatchApiServicesByServiceIdData, PatchApiServicesByServiceIdResponses, PostApiAuthLoginData, PostApiAuthLoginResponses, PostApiServicesByServiceIdDeploymentsData, PostApiServicesByServiceIdDeploymentsResponses, PostApiServicesByServiceIdDeploymentsRetryData, PostApiServicesByServiceIdDeploymentsRetryResponses, PostApiServicesByServiceIdEnvironmentsByLabelStartData, PostApiServicesByServiceIdEnvironmentsByLabelStartResponses, PostApiServicesByServiceIdEnvironmentsByLabelStopData, PostApiServicesByServiceIdEnvironmentsByLabelStopResponses, PostApiServicesByServiceIdSwitchData, PostApiServicesByServiceIdSwitchResponses, PostApiServicesData, PostApiServicesPreflightData, PostApiServicesPreflightResponses, PostApiServicesResponses, PostApiSetupInitializeData, PostApiSetupInitializeResponses, PostApiSystemRoutingReconcileData, PostApiSystemRoutingReconcileResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean> = Options2<TData, ThrowOnError> & {
     /**
@@ -72,6 +72,12 @@ export const deleteApiServicesByServiceId = <ThrowOnError extends boolean = fals
     ...options
 });
 
+export const getApiServicesByServiceId = <ThrowOnError extends boolean = false>(options: Options<GetApiServicesByServiceIdData, ThrowOnError>) => (options.client ?? client).get<GetApiServicesByServiceIdResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/services/{serviceId}',
+    ...options
+});
+
 export const patchApiServicesByServiceId = <ThrowOnError extends boolean = false>(options: Options<PatchApiServicesByServiceIdData, ThrowOnError>) => (options.client ?? client).patch<PatchApiServicesByServiceIdResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/services/{serviceId}',
@@ -123,5 +129,39 @@ export const getApiServicesByServiceIdEnvironmentsByLabelLogs = <ThrowOnError ex
 export const deleteApiServicesByServiceIdEnvironmentsByLabel = <ThrowOnError extends boolean = false>(options: Options<DeleteApiServicesByServiceIdEnvironmentsByLabelData, ThrowOnError>) => (options.client ?? client).delete<DeleteApiServicesByServiceIdEnvironmentsByLabelResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/services/{serviceId}/environments/{label}',
+    ...options
+});
+
+export const postApiServicesPreflight = <ThrowOnError extends boolean = false>(options?: Options<PostApiServicesPreflightData, ThrowOnError>) => (options?.client ?? client).post<PostApiServicesPreflightResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/services/preflight',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+export const postApiServicesByServiceIdDeploymentsRetry = <ThrowOnError extends boolean = false>(options: Options<PostApiServicesByServiceIdDeploymentsRetryData, ThrowOnError>) => (options.client ?? client).post<PostApiServicesByServiceIdDeploymentsRetryResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/services/{serviceId}/deployments/retry',
+    ...options
+});
+
+export const getApiSystemRouting = <ThrowOnError extends boolean = false>(options?: Options<GetApiSystemRoutingData, ThrowOnError>) => (options?.client ?? client).get<GetApiSystemRoutingResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/system/routing',
+    ...options
+});
+
+export const postApiSystemRoutingReconcile = <ThrowOnError extends boolean = false>(options?: Options<PostApiSystemRoutingReconcileData, ThrowOnError>) => (options?.client ?? client).post<PostApiSystemRoutingReconcileResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/system/routing/reconcile',
+    ...options
+});
+
+export const getApiServicesByServiceIdResources = <ThrowOnError extends boolean = false>(options: Options<GetApiServicesByServiceIdResourcesData, ThrowOnError>) => (options.client ?? client).get<GetApiServicesByServiceIdResourcesResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/services/{serviceId}/resources',
     ...options
 });

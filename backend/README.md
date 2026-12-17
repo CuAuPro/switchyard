@@ -5,8 +5,7 @@ Switchyard backend is an Express API that manages slot-based deployments, contai
 ## Tech Stack
 - Node.js 22
 - Express 5
-- Prisma 7
-- SQLite (default) or PostgreSQL
+- SQLite via `better-sqlite3`
 - WebSockets (`/ws`) for realtime events
 
 ## Responsibilities
@@ -22,88 +21,73 @@ Switchyard backend is an Express API that manages slot-based deployments, contai
 - WebSocket: `ws://localhost:4201/ws`
 - API docs: `/docs` (enabled only when `ENABLE_API_DOCS=true`)
 
-## Environment Model
-- Root `.env` is the canonical shared template for Docker Compose and host-local backend runs.
-- `scripts/init-local.sh` uses the single root `.env`, applies host-local backend overrides in-process, and starts Caddy from the root `docker-compose.yml`.
-
 ## Environment Variable Reference
-Use `.env.example` as the base shared template. Change the same root `.env` values depending on whether you are running the backend on the host or inside Docker.
 
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `DATABASE_URL` | Yes | `file:./switchyard.db` | Prisma datasource URL. Supports SQLite (`file:`) and PostgreSQL (`postgresql://...`). |
-| `JWT_SECRET` | Yes | none | Secret used to sign JWT tokens. Backend startup fails if it is missing. |
-| `JWT_EXPIRES_IN` | No | `1h` | JWT TTL (for example `15m`, `1h`, `24h`). |
-| `CADDY_ADMIN_URL` | Yes | `http://caddy:2019` | Caddy admin API endpoint used when pushing generated router configs. |
-| `CADDY_TLS_CERT_FILE` | No | empty | Absolute path to custom TLS certificate file for generated HTTPS routes (requires key file too). |
-| `CADDY_TLS_KEY_FILE` | No | empty | Absolute path to custom TLS private key file for generated HTTPS routes (requires cert file too). |
-| `ROUTER_DOMAIN` | Yes | `localhost` | Base domain for service and console hosts. |
-| `ROUTER_CONSOLE_SUBDOMAIN` | Yes | `console` | Console subdomain prefix. Produces `console.<ROUTER_DOMAIN>`. |
-| `CONSOLE_TARGET_ORIGIN` | Yes | `http://switchyard:4201` | Upstream target for console UI traffic inside generated Caddy config. In production compose this points back to the combined Switchyard container, which serves the built frontend. |
-| `ROUTER_TARGET_HOST` | Yes | `http://localhost` | Host fallback for host-port targets (when container DNS is unavailable). |
-| `DOCKER_AUTOSTART` | No | `true` | If `true`, backend will create/manage workload containers via Docker CLI. |
-| `DOCKER_NETWORK` | No | empty | Docker network name for started workload containers (recommended for Caddy DNS routing). |
-| `HEALTH_CHECK_INTERVAL_MS` | No | `30000` | Health polling interval in milliseconds. |
-| `HEALTH_USE_CONTAINER_TARGETS` | No | auto | If `true`, health checks prefer container DNS target before host-port fallback. |
-| `PORT_RANGE_START` | No | `4100` | First host port considered for slot allocation. |
-| `PORT_RANGE_END` | No | `4700` | Last host port considered for slot allocation. |
-| `ENABLE_API_DOCS` | No | `false` | Enables `/docs` and `/swagger.json` at runtime. |
-| `SHADOW_DATABASE_URL` | No | empty | Optional Prisma shadow DB URL for `prisma migrate dev`. |
+Copy the root `.env.example` to `.env` and set `JWT_SECRET`. Set `ROUTER_DOMAIN` to your base domain for production. The template uses `localhost` for local testing.
+
+The backend listens on port `4201`. Switchyard stores its SQLite database at `.switchyard/data/switchyard.db` under the backend working directory. Compose mounts the `switchyard-data` volume there and uses `http://switchyard:4201` for console and API traffic and `http://caddy:2019` for the Caddy admin API.
+
+### Optional settings in Compose
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `ROUTER_CONSOLE_SUBDOMAIN` | `console` | Console hostname prefix. |
+| `ROUTER_HTTP_PORT` | `8080` | Public HTTP port for the bundled router and generated links. |
+| `ROUTER_TARGET_HOST` | `http://localhost` | Fallback origin for published workload ports. Set it to an address reachable from the process or container making the request. `ROUTER_DOMAIN` controls public hostnames. |
+| `CADDY_TLS_CERT_FILE`, `CADDY_TLS_KEY_FILE` | Unset | Set both to enable custom TLS for generated routes. Paths must be accessible inside Caddy. |
+| `DOCKER_NETWORK` | `switchyard-net` | Shared Docker network for Switchyard, Caddy, and managed workloads. |
+| `HEALTH_CHECK_INTERVAL_MS` | `30000` | Health polling interval in milliseconds. |
+| `JWT_EXPIRES_IN` | `1h` | Login token lifetime. |
+| `PORT_RANGE_START` | `4100` | First host port considered for slot allocation. |
+| `PORT_RANGE_END` | `4700` | Last host port considered for slot allocation. |
+| `SWITCHYARD_IMAGE` | `cuaupro/switchyard:latest` | Combined backend and console image. |
+
+### Additional backend settings
+
+Set these in the backend process environment for direct runs, or in a Compose override file for container runs.
+
+| Variable | Backend default | Description |
+| --- | --- | --- |
+| `CADDY_ADMIN_URL` | Unset | Caddy admin API endpoint. Required to push routes. |
+| `CONSOLE_TARGET_ORIGIN` | `http://frontend:80` | Console UI upstream as seen from Caddy. |
+| `CONSOLE_API_TARGET_ORIGIN` | `http://backend:4201` | Console API and WebSocket upstream as seen from Caddy when `DOCKER_NETWORK` is set. |
+| `HEALTH_USE_CONTAINER_TARGETS` | Enabled when `DOCKER_NETWORK` is set | Prefer Docker DNS targets for health checks. |
+| `ENABLE_API_DOCS` | `false` | Enables `/docs` and `/swagger.json`. |
 
 ## Local Run
 ```bash
 cd backend
 pnpm install
-pnpm exec prisma migrate dev --name init
 pnpm run dev
 ```
 
-For direct host-local backend runs, root `.env` should use:
-- `DATABASE_URL=file:./switchyard.db`
-- `CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200`
-- `CADDY_ADMIN_URL=http://localhost:2019`
-- `ROUTER_TARGET_HOST=http://localhost`
+To test routing with Caddy, run `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d caddy` from the repository root. Set these values in the backend process environment before starting the backend. Use the same `DOCKER_NETWORK` name as the Compose stack and use origins Caddy can reach on your host.
 
-For local Docker testing / production-style compose, root `.env` should use:
-- `DATABASE_URL=file:./switchyard.db`
-- `CONSOLE_TARGET_ORIGIN=http://frontend:80`
-- `CADDY_ADMIN_URL=http://caddy:2019`
-- `ROUTER_TARGET_HOST=http://host.docker.internal`
+```env
+CADDY_ADMIN_URL=http://localhost:2019
+CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200
+CONSOLE_API_TARGET_ORIGIN=http://host.docker.internal:4201
+DOCKER_NETWORK=switchyard-net
+HEALTH_USE_CONTAINER_TARGETS=false
+```
+
+To build the sample workload image, run `docker build -t switchyard-sample ./sample-app` from the repository root.
 
 Then open the frontend console and complete the first-run setup screen to create the initial admin account.
 
+## Database migrations
+
+Add a numbered SQL file to `backend/migrations` for each schema change. Switchyard applies pending files in order before starting the API. It records each migration and its checksum in the same transaction. Keep applied files intact and add a new file to make further changes.
+
 ## Docker Runtime Notes
-The production runtime image is intentionally compact:
-- includes backend `dist/`, production dependencies, Docker CLI, and the built frontend assets
-- includes Prisma CLI and `prisma/` migrations so `prisma migrate deploy` can run at runtime
 
-Production compose uses a single `switchyard` container for both API and console traffic. The backend serves the built Angular app from `/app/public`, while Caddy still fronts the public routes and internal subdomain routing.
-
-Operational implication:
-- run migrations during init or CI/CD before long-running startup
-- example:
-```bash
-pnpm run bootstrap
-```
+The combined image includes the compiled backend, SQL migrations, production dependencies, Docker CLI with Compose, and the built Angular console in `/app/public`.
 
 For host Docker control from the backend container, mount:
 - `/var/run/docker.sock:/var/run/docker.sock`
 
 And set:
-- `DOCKER_AUTOSTART=true`
 - `DOCKER_NETWORK=<your-network>`
-
-## Key Env Vars
-- `DATABASE_URL`
-- `JWT_SECRET`
-- `CADDY_ADMIN_URL`
-- `ROUTER_DOMAIN`
-- `ROUTER_CONSOLE_SUBDOMAIN`
-- `ROUTER_TARGET_HOST`
-- `DOCKER_AUTOSTART`
-- `DOCKER_NETWORK`
-- `PORT_RANGE_START` / `PORT_RANGE_END`
-- `ENABLE_API_DOCS`
 
 ## Routing Behavior
 Generated Caddy routes include:
@@ -113,13 +97,12 @@ Generated Caddy routes include:
 - `<service>.<domain>` (active slot)
 - `console.<domain>` for UI + API reverse proxy
 
+Compose apps with multiple HTTP services use `<app>--<service>.<domain>` so different apps can reuse service names. Configure a health check and opt in under app settings to enable automatic failover.
+
 ## PNPM Scripts
 - `pnpm run dev` - watch mode
 - `pnpm run build` - production compile
 - `pnpm run test` - Jest test suite
-- `pnpm run prisma:generate` - regenerate Prisma client
-- `pnpm run prisma:migrate` - run Prisma migrate dev
-- `pnpm run bootstrap` - run deploy migrations, report setup status, and sync Caddy
 - `pnpm run caddyfile` - regenerate and push Caddy config
 - `pnpm run swagger:generate` - rebuild OpenAPI specs
 

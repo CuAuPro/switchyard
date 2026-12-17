@@ -2,21 +2,14 @@ import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { Card } from 'primeng/card';
-import { FloatLabel } from 'primeng/floatlabel';
-import { InputText } from 'primeng/inputtext';
-import { Message } from 'primeng/message';
-import { Password } from 'primeng/password';
 
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-login-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, ButtonModule, Card, FloatLabel, InputText, Message, Password],
+  imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './login.page.html',
-  styleUrl: './login.page.scss',
 })
 export class LoginPageComponent {
   private fb = inject(FormBuilder);
@@ -37,16 +30,17 @@ export class LoginPageComponent {
   });
 
   submit() {
-    if (this.loginForm.invalid) return;
+    if (this.loginForm.invalid || this.loading) return;
     this.loading = true;
     this.error = null;
     const { email, password } = this.loginForm.getRawValue();
     this.auth.login(email, password).subscribe({
       next: () => {
-        this.router.navigate(['/dashboard']);
+        const target = this.route.snapshot.queryParamMap.get('returnUrl');
+        void this.router.navigateByUrl(target && /^\/(apps(?:\/|\?|$)|system(?:\?|$))/.test(target) ? target : '/apps');
       },
-      error: () => {
-        this.error = 'Unable to sign in';
+      error: (error: unknown) => {
+        this.error = error instanceof Error ? 'Unable to connect. Check the backend and try again.' : 'Check your email and password.';
         this.loading = false;
       },
     });

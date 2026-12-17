@@ -246,6 +246,7 @@ registry.registerPath({
   responses: {
     202: {
       description: 'Deployment accepted',
+      content: { 'application/json': { schema: z.object({ id: z.string() }) } },
     },
   },
 });
@@ -379,4 +380,83 @@ registry.registerPath({
       },
     },
   },
+});
+
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/services/preflight',
+  tags: ['Services'],
+  security: [{ bearerAuth: [] }],
+  request: { body: { content: { 'application/json': { schema: createServiceSchema } } } },
+  responses: { 200: {
+    description: 'Validated app and planned public routes',
+    content: { 'application/json': { schema: z.object({
+      name: z.string(), routes: z.array(z.object({ live: z.string().url(), preview: z.string().url() })),
+    }) } },
+  } },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/services/{serviceId}',
+  tags: ['Services'],
+  security: [{ bearerAuth: [] }],
+  request: { params: ServiceIdParamSchema },
+  responses: { 200: { description: 'App details', content: { 'application/json': { schema: ServiceSchema } } } },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/services/{serviceId}/deployments/retry',
+  tags: ['Deployments'],
+  security: [{ bearerAuth: [] }],
+  request: { params: ServiceIdParamSchema },
+  responses: { 202: { description: 'Retry accepted', content: { 'application/json': { schema: z.object({ id: z.string() }) } } } },
+});
+
+for (const method of ['get', 'post'] as const) {
+  registry.registerPath({
+    method,
+    path: method === 'get' ? '/api/system/routing' : '/api/system/routing/reconcile',
+    tags: ['System'],
+    security: [{ bearerAuth: [] }],
+    responses: { 200: { description: 'Routing status', content: { 'application/json': {
+      schema: z.object({ status: z.enum(['checking', 'ready', 'unavailable', 'uncertain']) }),
+    } } } },
+  });
+}
+
+const ResourceValuesSchema = z.object({
+  cpuPercent: z.number().nullable(),
+  memoryBytes: z.number().nullable(),
+  memoryLimitBytes: z.number().nullable(),
+  networkRxBytesPerSecond: z.number().nullable(),
+  networkTxBytesPerSecond: z.number().nullable(),
+  diskReadBytesPerSecond: z.number().nullable(),
+  diskWriteBytesPerSecond: z.number().nullable(),
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/services/{serviceId}/resources',
+  tags: ['Services'],
+  security: [{ bearerAuth: [] }],
+  request: { params: ServiceIdParamSchema },
+  responses: { 200: {
+    description: 'Slot resource totals and per-container samples with 30 minutes of shared SQLite history. A backend collector samples every 10 seconds independently of browser sessions. Rates are null until two samples are available.',
+    content: { 'application/json': { schema: z.object({
+      timestamp: z.string(),
+      history: z.array(z.object({
+        timestamp: z.string(),
+        slots: z.array(ResourceValuesSchema.extend({ environmentId: z.string() })),
+      })),
+      slots: z.array(ResourceValuesSchema.extend({
+        environmentId: z.string(), label: z.string(),
+        containers: z.array(ResourceValuesSchema.extend({
+          id: z.string(), name: z.string(), service: z.string(), state: z.string(),
+        })),
+      })),
+    }) } },
+  } },
 });

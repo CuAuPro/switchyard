@@ -69,4 +69,5 @@ When backend API schemas change:
 
 ## UI Semantics
 - `Slot A` and `Slot B` are stable slot identities.
-- `PROD` / `STAGING` badges reflect traffic role (active vs non-active), not permanent environment names.
+- New apps start Slot A as production and Slot B as staging. Routing traffic to the other slot swaps their roles.
+- The Apps workspace exposes Overview, History, Logs, and Settings. System metrics live on a separate page.

@@ -1,4 +1,4 @@
-import type { Service, ServiceEnvironment } from '@prisma/client';
+import type { ServiceEnvironment } from '../db/models.js';
 
 export type DeploymentEvent =
   | {
@@ -20,7 +20,7 @@ export type DeploymentEvent =
     }
   | {
       type: 'service.updated';
-      payload: Service;
+      payload: { id: string };
     }
   | {
       type: 'service.deleted';

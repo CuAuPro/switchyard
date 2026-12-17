@@ -1,62 +1,54 @@
-import { Injectable, NgZone } from '@angular/core';
-import { BehaviorSubject, Subject } from 'rxjs';
-
+import { Injectable, effect, inject, signal } from '@angular/core';
+import { Subject } from 'rxjs';
 import { appEnv } from '../config/app-env';
-import { RealtimeEvent } from '../models/events.model';
-
-export type RealtimeConnectionState = 'connecting' | 'open' | 'closed' | 'error';
-export type RealtimeStatus = { state: RealtimeConnectionState; message?: string };
+import { AuthService } from './auth.service';
 
 @Injectable({ providedIn: 'root' })
 export class RealtimeService {
+  private auth = inject(AuthService);
   private socket?: WebSocket;
-  private reconnectTimer?: ReturnType<typeof setTimeout>;
-  private eventsSubject = new Subject<RealtimeEvent>();
-  private statusSubject = new BehaviorSubject<RealtimeStatus>({ state: 'connecting' });
+  private timer?: ReturnType<typeof setTimeout>;
+  private notices = new Subject<void>();
+  readonly events$ = this.notices.asObservable();
+  readonly state = signal<'connecting' | 'live' | 'offline'>('connecting');
 
-  events$ = this.eventsSubject.asObservable();
-  status$ = this.statusSubject.asObservable();
-
-  constructor(private zone: NgZone) {}
+  constructor() {
+    effect(() => { if (!this.auth.token()) this.disconnect(); });
+  }
 
   connect() {
-    if (this.socket) {
-      return;
-    }
-
-    this.statusSubject.next({ state: 'connecting' });
-    this.socket = new WebSocket(appEnv.wsBaseUrl);
-
-    this.socket.onopen = () => {
-      this.zone.run(() => this.statusSubject.next({ state: 'open' }));
-    };
-
-    this.socket.onmessage = (event) => {
-      this.zone.run(() => this.handleMessage(event.data));
-    };
-
-    this.socket.onerror = () => {
-      this.zone.run(() =>
-        this.statusSubject.next({ state: 'error', message: 'Realtime channel encountered an error.' }),
-      );
-    };
-
-    this.socket.onclose = () => {
-      this.zone.run(() => this.statusSubject.next({ state: 'closed' }));
-      this.socket = undefined;
-      if (this.reconnectTimer) {
-        clearTimeout(this.reconnectTimer);
+    const token = this.auth.token();
+    if (!token || this.socket) return;
+    this.state.set('connecting');
+    const socket = new WebSocket(appEnv.wsBaseUrl);
+    this.socket = socket;
+    socket.onopen = () => socket.send(JSON.stringify({ token }));
+    socket.onmessage = (event) => {
+      if (this.socket !== socket) return;
+      try {
+        if (JSON.parse(event.data).type === 'session.ready') this.state.set('live');
+        this.notices.next();
+      } catch {
+        this.state.set('offline');
       }
-      this.reconnectTimer = setTimeout(() => this.connect(), 5000);
+    };
+    socket.onclose = (event) => {
+      if (this.socket !== socket) return;
+      this.socket = undefined;
+      this.state.set('offline');
+      if (event.code === 1008 && this.auth.token() === token) {
+        void this.auth.expireSession();
+        return;
+      }
+      if (this.auth.token()) this.timer = setTimeout(() => this.connect(), 3000);
     };
   }
 
-  private handleMessage(raw: string) {
-    try {
-      const parsed = JSON.parse(raw) as RealtimeEvent;
-      this.eventsSubject.next(parsed);
-    } catch (error) {
-      this.statusSubject.next({ state: 'error', message: 'Received malformed realtime event.' });
-    }
+  disconnect() {
+    clearTimeout(this.timer);
+    const socket = this.socket;
+    this.socket = undefined;
+    socket?.close();
+    this.state.set('offline');
   }
 }

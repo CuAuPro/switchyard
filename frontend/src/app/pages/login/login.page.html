@@ -1,69 +1,14 @@
-<div class="auth-shell login-shell">
-  <section class="auth-brand-panel login-brand-panel surface-card">
-    <span class="auth-panel-kicker login-panel-kicker">Enterprise Rollout Control</span>
-    <h1>Switchyard</h1>
-    <p>Blue/green orchestration for Docker and Compose with routing, health visibility, and controlled traffic moves.</p>
-
-    <div class="auth-feature-list">
-      <div>
-        <strong>Realtime posture</strong>
-        <span>Track slot health and container state without leaving the dashboard.</span>
-      </div>
-      <div>
-        <strong>Safe switching</strong>
-        <span>Promote a standby slot only when the target runtime is actually available.</span>
-      </div>
-      <div>
-        <strong>Compact operations</strong>
-        <span>Configure images, compose stacks, and routing from one control surface.</span>
-      </div>
-    </div>
-  </section>
-
-  <p-card class="auth-card surface-card">
-    <ng-template #header>
-      <div class="auth-card-head login-card-head">
-        <span class="pi pi-lock"></span>
-        <div>
-          <h2>Operator sign in</h2>
-          <p>Authenticate to continue orchestration.</p>
-        </div>
-      </div>
-    </ng-template>
-
-    <form class="auth-form-shell" [formGroup]="loginForm" (ngSubmit)="submit()">
-      @if (info) {
-        <p-message severity="warn" icon="pi pi-clock">
-          {{ info }}
-        </p-message>
-      }
-
-      <p-floatlabel variant="on">
-        <input pInputText inputId="login-email" formControlName="email" type="email" />
-        <label for="login-email">Email</label>
-      </p-floatlabel>
-
-      <p-floatlabel variant="on">
-        <p-password inputId="login-password" formControlName="password" [feedback]="false" [toggleMask]="true" [fluid]="true" />
-        <label for="login-password">Password</label>
-      </p-floatlabel>
-
-      @if (error) {
-        <p-message severity="error" icon="pi pi-times-circle">
-          {{ error }}
-        </p-message>
-      }
-
-      <button
-        pButton
-        type="submit"
-        class="submit-button"
-        label="{{ loading ? 'Signing in...' : 'Sign in' }}"
-        icon="pi pi-arrow-right"
-        iconPos="right"
-        [loading]="loading"
-        [disabled]="loginForm.invalid || loading"
-      ></button>
+<main class="entry-shell">
+  <section class="entry-card" aria-labelledby="entry-title">
+    <span class="entry-brand">Switchyard</span>
+    <h1 id="entry-title">Sign in</h1>
+    <p>Manage your apps and releases.</p>
+    @if (info) { <p class="feedback" role="status">{{ info }}</p> }
+    <form [formGroup]="loginForm" (ngSubmit)="submit()">
+      <label>Email <input type="email" autocomplete="username" formControlName="email" required /></label>
+      <label>Password <input type="password" autocomplete="current-password" formControlName="password" required /></label>
+      @if (error) { <p class="feedback" role="alert">{{ error }}</p> }
+      <button type="submit" class="primary" [disabled]="loginForm.invalid || loading">{{ loading ? 'Signing in…' : 'Sign in' }}</button>
     </form>
-  </p-card>
-</div>
+  </section>
+</main>

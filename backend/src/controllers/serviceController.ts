@@ -1,14 +1,18 @@
 import { Request, Response } from 'express';
 
 import { AuthenticatedRequest } from '../middleware/auth.js';
-import { startDockerLogStream } from '../lib/docker.js';
+import { checkRuntimeRequirements, startDockerLogStream } from '../lib/docker.js';
+import { env } from '../config/env.js';
 import { parseEnvironmentMetadata } from '../lib/environmentMetadata.js';
-import { prisma } from '../lib/prisma.js';
+import { findService } from '../db/services.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import {
   deleteService,
   deployVersion,
+  retryDeployment,
   listServices,
+  getServiceDetails,
+  previewService,
   removeEnvironment,
   registerService,
   startEnvironment,
@@ -46,6 +50,22 @@ export const getServices = async (_req: Request, res: Response) => {
   res.json(services);
 };
 
+export const getService = async (req: Request, res: Response) => {
+  res.json(await getServiceDetails(ensureServiceId(req.params.serviceId)));
+};
+
+export const preflightService = async (req: Request, res: Response) => {
+  const parsed = createServiceSchema.safeParse(req.body);
+  if (!parsed.success) throw new HttpError(400, parsed.error.issues[0]?.message ?? 'Invalid app configuration.');
+  const preview = previewService(parsed.data);
+  try {
+    await checkRuntimeRequirements(parsed.data.environments.some((slot) => slot.runtimeKind === 'docker-compose'), env.dockerNetwork);
+  } catch (error) {
+    throw new HttpError(503, error instanceof Error ? error.message : 'Workload runtime unavailable.');
+  }
+  res.json(preview);
+};
+
 export const deploy = async (req: AuthenticatedRequest, res: Response) => {
   const parsed = deploySchema.safeParse(req.body);
   if (!parsed.success) {
@@ -54,6 +74,10 @@ export const deploy = async (req: AuthenticatedRequest, res: Response) => {
   const serviceId = ensureServiceId(req.params.serviceId);
   const deployment = await deployVersion({ ...parsed.data, serviceId }, req.user!);
   res.status(202).json(deployment);
+};
+
+export const retryRelease = async (req: AuthenticatedRequest, res: Response) => {
+  res.status(202).json(await retryDeployment(ensureServiceId(req.params.serviceId), req.user!));
 };
 
 export const switchEnv = async (req: AuthenticatedRequest, res: Response) => {
@@ -132,7 +156,7 @@ export const streamEnvLogs = async (req: AuthenticatedRequest, res: Response) =>
   if (!Number.isInteger(tail) || !LOG_TAILS.has(tail)) {
     throw new HttpError(400, 'tail must be one of: 100, 500, 1000');
   }
-  const service = await prisma.service.findUnique({ where: { id: serviceId }, include: { environments: true } });
+  const service = findService(serviceId);
   if (!service) throw new HttpError(404, 'Service not found');
   const environment = service.environments.find((candidate) => candidate.label === label);
   if (!environment) throw new HttpError(404, 'Environment not found');

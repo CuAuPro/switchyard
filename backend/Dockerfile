@@ -2,31 +2,20 @@ FROM node:22-alpine AS build
 WORKDIR /app
 RUN corepack enable
 ENV PNPM_AUTO_INSTALL_PEERS=false
-COPY package.json pnpm-lock.yaml ./
-COPY prisma ./prisma
-COPY prisma.config.ts ./prisma.config.ts
+RUN apk add --no-cache python3 make g++
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
 COPY tsconfig*.json ./
 COPY src ./src
-RUN pnpm install --frozen-lockfile
+COPY migrations ./migrations
 RUN pnpm run build
-RUN pnpm exec prisma generate
-RUN pnpm prune --prod --ignore-scripts
-RUN rm -rf \
-  /app/node_modules/swagger-ui-express \
-  /app/node_modules/.pnpm/swagger-ui-express@* \
-  /app/node_modules/.pnpm/swagger-ui-dist@* \
-  /app/node_modules/.pnpm/yaml@* \
-  /app/node_modules/.pnpm/typescript@* \
-  /app/node_modules/.pnpm/react@* \
-  /app/node_modules/.pnpm/react-dom@* \
-  /app/node_modules/.pnpm/@types+react@*
+RUN pnpm prune --prod
 
 FROM node:22-alpine
 WORKDIR /app
-RUN apk add --no-cache docker-cli
+RUN apk add --no-cache docker-cli docker-cli-compose
 COPY --from=build /app/package.json ./
-COPY --from=build /app/prisma ./prisma
-COPY --from=build /app/prisma.config.ts ./prisma.config.ts
+COPY --from=build /app/migrations ./migrations
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 ENV NODE_ENV=production

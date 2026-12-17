@@ -6,6 +6,7 @@ export type JwtPayload = {
   sub: string;
   email: string;
   role: Role;
+  exp?: number;
 };
 
 const jwtSecret: Secret = env.jwtSecret;

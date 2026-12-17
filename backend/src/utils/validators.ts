@@ -83,10 +83,9 @@ const healthEndpointField = z
     (value) => {
       const trimmed = value.trim();
       if (trimmed.length === 0) return false;
-      if (/^https?:\/\//i.test(trimmed)) return true;
-      return !/\s/.test(trimmed);
+      return /^\/(?!\/)/.test(trimmed) && !/[\s\\]/.test(trimmed);
     },
-    { message: 'Health endpoint must be an http(s) URL or a relative path without spaces' },
+    { message: 'Use a health check path starting with /, such as /healthz.' },
   );
 
 const envVarsField = z.record(z.string(), z.string());
@@ -103,7 +102,6 @@ const environmentConfigSchema = z
     composeYaml: composeYamlField.optional(),
     composeProjectName: composeProjectNameField.optional(),
     appPort: z.number().int().min(1).max(65535).optional(),
-    weightPercent: z.number().min(0).max(100).optional(),
     envVars: envVarsField.optional(),
   })
   .superRefine((env, ctx) => {
@@ -211,14 +209,12 @@ export const createServiceSchema = registry.register(
             runtimeKind: 'docker',
             dockerImage: 'switchyard-sample:latest',
             appPort: 4000,
-            weightPercent: 0,
           },
           {
             label: 'slot-b',
             runtimeKind: 'docker',
             dockerImage: 'switchyard-sample:latest',
             appPort: 4000,
-            weightPercent: 100,
           },
         ],
       },
@@ -229,14 +225,20 @@ export const updateServiceSchema = registry.register(
   'UpdateServiceRequest',
   z
     .object({
+      autoFailover: z.boolean().optional(),
       description: z.string().optional(),
       repositoryUrl: z.string().url().optional(),
       healthCheckMode: healthCheckModeField.optional(),
       healthEndpoint: healthEndpointField.optional(),
       registryHost: z.string().trim().optional(),
       registryUsername: z.string().trim().optional(),
-      registryPassword: registryField.optional(),
-      environments: z.array(environmentConfigSchema).optional(),
+      registryPassword: z.string().trim().optional(),
+      environments: z.array(z.object({
+        label: z.string(),
+        appPort: z.number().int().min(1).max(65535).optional(),
+        envVars: envVarsField.optional(),
+        removeEnvVars: z.array(z.string()).optional(),
+      })).optional(),
     })
     .superRefine((value, ctx) => {
       if (value.healthCheckMode === 'endpoint' && !value.healthEndpoint?.trim()) {
@@ -261,9 +263,11 @@ export const deploySchema = registry.register(
   z
     .object({
       environmentLabel: z.string(),
-      version: z.string(),
-      dockerImage: z.string().min(3),
-      metadata: z.record(z.string(), z.any()).optional(),
+      bothSlots: z.boolean().optional(),
+      version: z.string().trim().max(120).optional(),
+      dockerImage: z.string().trim().min(3).optional(),
+      composeYaml: composeYamlField.optional(),
+      appPort: z.number().int().min(1).max(65535).optional(),
     })
     .openapi({
       description: 'Starts a deployment on a specific environment.',
@@ -277,6 +281,7 @@ export const switchSchema = registry.register(
     .object({
       toLabel: z.string(),
       reason: z.string().optional(),
+      allowUnverified: z.boolean().optional(),
     })
     .openapi({
       description: 'Switches active traffic to a specific environment.',

@@ -23,6 +23,7 @@ caddy/data
 
 backend/switchyard.db
 backend/switchyard.db-*
+**/.switchyard
 
 images
 sample-app
