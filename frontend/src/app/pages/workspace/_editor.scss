@@ -1,0 +1,74 @@
+.editor {
+  width: min(100%, 54rem);
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  padding: clamp(0.85rem, 3vw, 1.25rem);
+}
+.editor > button {
+  justify-self: start;
+}
+.runtime-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+}
+.runtime-picker {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.runtime-picker legend {
+  margin-bottom: 0.45rem;
+  font-weight: 650;
+}
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-height: 78px;
+  border: 1px solid var(--line);
+  padding: 0.75rem;
+  border-radius: 0.55rem;
+  cursor: pointer;
+}
+.choice.selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.choice small {
+  display: block;
+  font-weight: 400;
+}
+.choice input {
+  margin-top: 0.3rem;
+}
+details summary {
+  width: fit-content;
+  cursor: pointer;
+  padding: 0.5rem 0;
+  font-weight: 650;
+}
+.detail-body {
+  display: grid;
+  gap: 0.8rem;
+  margin-top: 0.5rem;
+}
+.detail-body > button {
+  justify-self: start;
+}
+.file-label {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.route-preview {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem;
+  background: var(--surface-alt);
+  border-radius: 0.55rem;
+}

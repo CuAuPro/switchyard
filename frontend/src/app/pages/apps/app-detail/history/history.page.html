@@ -1,0 +1,40 @@
+@if (service(); as app) {
+<div class="section-head">
+  <h2>History</h2>
+  <label
+    >Show
+    <select
+      [ngModel]="historyFilter()"
+      (ngModelChange)="historyFilter.set($event)"
+    >
+      <option value="all">Everything</option>
+      <option value="releases">Releases</option>
+      <option value="operations">Operations</option>
+      <option value="activity">Activity</option>
+    </select>
+  </label>
+</div>
+<ol class="timeline">
+  @for (entry of history(); track entry.id) {
+  <li>
+    <div>
+      <strong>{{ entry.message }}</strong><small>{{ entry.detail }}</small>
+    </div>
+    <div>
+      @if (entry.state) {
+      <span
+        class="pill"
+        [class.problem]="['failed', 'failing', 'interrupted'].includes(entry.state)"
+        >{{ entry.state | titlecase }}</span
+      >
+      }
+      <time [attr.datetime]="entry.date"
+        >{{ entry.date | date: 'medium' }}</time
+      >
+    </div>
+  </li>
+  } @empty {
+  <li>No history matches this filter.</li>
+  }
+</ol>
+}

@@ -1,0 +1,116 @@
+:host {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+router-outlet {
+  display: none;
+}
+.page-head,
+.section-head,
+.list-tools,
+.slot-head,
+.danger-zone {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.page-head p,
+.subdued,
+.editor p {
+  color: var(--muted);
+}
+.page-head p {
+  margin-top: 0.35rem;
+}
+.back {
+  width: fit-content;
+}
+.empty {
+  border: 1px dashed var(--line);
+  border-radius: 0.7rem;
+  background: var(--surface);
+  margin: 0;
+  padding: clamp(1.1rem, 6vw, 3rem);
+  display: grid;
+  justify-items: center;
+  gap: 0.65rem;
+  text-align: center;
+}
+.notice {
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.55rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+  align-items: center;
+}
+.notice.warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.notice.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.notice.success {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+button.inline {
+  background: transparent;
+  color: inherit;
+  min-height: 32px;
+  border-color: currentColor;
+  padding: 0.2rem 0.55rem;
+}
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.pill {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.18rem 0.55rem;
+  border-radius: 2rem;
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.pill.live {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.pill.problem {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+}
+details summary {
+  width: fit-content;
+  cursor: pointer;
+  padding: 0.5rem 0;
+  font-weight: 650;
+}
+dt {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+dd {
+  margin: 0.15rem 0 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}

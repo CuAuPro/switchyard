@@ -1,0 +1,119 @@
+@use "page";
+@use "dialog";
+:host {
+  display: block;
+}
+.skip {
+  position: absolute;
+  z-index: 4;
+  left: 1rem;
+  top: 0.5rem;
+  transform: translateY(-180%);
+  background: var(--surface);
+  padding: 0.6rem;
+}
+.skip:focus {
+  transform: none;
+}
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+  max-width: 79rem;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  gap: 1.3rem;
+  padding: 0.65rem clamp(0.8rem, 4vw, 2rem);
+}
+.brand {
+  display: inline-flex;
+  gap: 0.6rem;
+  align-items: center;
+  color: var(--text);
+  font-weight: 750;
+  font-size: 1.05rem;
+  text-decoration: none;
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 0.55rem;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.topbar nav,
+.top-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.top-actions {
+  margin-left: auto;
+}
+.topbar nav a {
+  padding: 0.55rem 0.65rem;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 650;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+}
+.topbar nav a.current {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.topbar nav a:hover,
+.quiet:hover {
+  background: var(--surface-alt);
+}
+.quiet {
+  border-color: transparent;
+  padding-inline: 0.5rem;
+}
+.connection {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.connection span {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--warning);
+}
+.connection[data-state="live"] span {
+  background: var(--accent);
+}
+
+.workspace {
+  max-width: 79rem;
+  margin: auto;
+  padding: clamp(1rem, 4vw, 2rem);
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+@media (max-width: 680px) {
+  .topbar-inner {
+    gap: 0.55rem;
+    flex-wrap: wrap;
+  }
+  .topbar nav {
+    order: 2;
+    width: 100%;
+  }
+  .top-actions {
+    gap: 0.15rem;
+  }
+  .connection span {
+    display: block;
+  }
+}

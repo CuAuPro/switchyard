@@ -1,0 +1,82 @@
+<a class="skip" href="#workspace">Skip to content</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" routerLink="/apps"
+      ><span class="brand-mark" aria-hidden="true">S</span> Switchyard</a
+    >
+    <nav aria-label="Main navigation">
+      <a
+        routerLink="/apps"
+        routerLinkActive="current"
+        ariaCurrentWhenActive="page"
+        >Apps</a
+      >
+      <a
+        routerLink="/system"
+        routerLinkActive="current"
+        ariaCurrentWhenActive="page"
+        >System</a
+      >
+    </nav>
+    <div class="top-actions">
+      <span
+        class="connection"
+        [attr.data-state]="realtime.state()"
+        role="status"
+      >
+        <span aria-hidden="true"></span>{{ realtime.state() === 'live' ?
+        'Connected' : realtime.state() === 'connecting' ? 'Connecting' :
+        'Offline' }}
+      </span>
+      <button
+        type="button"
+        class="quiet"
+        (click)="toggleTheme()"
+        [attr.aria-label]="theme.theme() === 'dark' ? 'Use light theme' : 'Use dark theme'"
+      >
+        <i
+          [class]="theme.theme() === 'dark' ? 'pi pi-sun' : 'pi pi-moon'"
+          aria-hidden="true"
+        ></i>
+      </button>
+      <button type="button" class="quiet" (click)="logout()">Sign out</button>
+    </div>
+  </div>
+</header>
+
+<main id="workspace" class="workspace" tabindex="-1">
+  @if (actions.error()) {
+  <p class="notice danger" role="alert">
+    {{ actions.error() }}
+    <button class="inline" type="button" (click)="actions.error.set('')">
+      Dismiss
+    </button>
+  </p>
+  } @if (actions.feedback()) {
+  <p class="notice success" role="status">{{ actions.feedback() }}</p>
+  }
+  <router-outlet />
+  <dialog
+    #confirmDialog
+    (close)="actions.confirmation.set(null)"
+    aria-labelledby="confirm-title"
+  >
+    @if (actions.confirmation(); as action) {
+    <h2 id="confirm-title">{{ action.title }}</h2>
+    <p>{{ action.description }}</p>
+    <div class="actions">
+      <button type="button" autofocus (click)="actions.confirmation.set(null)">
+        Cancel
+      </button>
+      <button
+        type="button"
+        [class.primary]="!action.danger"
+        [class.danger-button]="action.danger"
+        (click)="actions.confirm()"
+      >
+        {{ action.label }}
+      </button>
+    </div>
+    }
+  </dialog>
+</main>

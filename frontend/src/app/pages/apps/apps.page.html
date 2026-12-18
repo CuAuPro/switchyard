@@ -1,0 +1,64 @@
+<app-page-status />
+<div class="page-head">
+  <div>
+    <h1>Apps</h1>
+    <p>Deploy a release, verify it in preview, then switch live traffic.</p>
+  </div>
+  @if (canOperate() && apps().length) {
+  <a routerLink="/apps/new" class="button primary"
+    ><i class="pi pi-plus" aria-hidden="true"></i> New app</a
+  >
+  }
+</div>
+@if (apps().length) {
+<div class="list-tools">
+  <label
+    ><span>Find an app</span
+    ><input
+      type="search"
+      placeholder="Search by name"
+      [ngModel]="query()"
+      (ngModelChange)="query.set($event)"
+  /></label>
+  <span class="subdued"
+    >{{ visibleApps().length }} of {{ apps().length }} apps</span
+  >
+</div>
+<section class="app-list" aria-label="Applications">
+  @for (app of visibleApps(); track app.id) {
+  <a class="app-row" [routerLink]="['/apps', app.id]">
+    <div class="app-identity">
+      <span class="app-icon"><i class="pi pi-box" aria-hidden="true"></i></span>
+      <div>
+        <strong>{{ app.name }}</strong
+        ><small
+          >{{ app.description || (app.environments[0]?.runtimeKind ===
+          'docker-compose' ? 'Docker Compose' : 'Docker image') }}</small
+        >
+      </div>
+    </div>
+    <div class="app-field">
+      <small>Production release</small><span>{{ appRevision(app) }}</span>
+    </div>
+    <div class="app-field">
+      <small>Staging</small><span>{{ appPreview(app) | titlecase }}</span>
+    </div>
+    <div class="app-state">
+      <span class="pill" [class.problem]="needsAttention(app)"
+        >{{ appStatus(app) }}</span
+      ><i class="pi pi-angle-right" aria-hidden="true"></i>
+    </div>
+  </a>
+  } @empty {
+  <p class="empty">No apps match “{{ query() }}”.</p>
+  }
+</section>
+} @else if (!loading() && !stale()) {
+<section class="empty">
+  <span class="app-icon"><i class="pi pi-box" aria-hidden="true"></i></span>
+  <h2>Deploy your first app</h2>
+  <p>Start from a Docker image or a Docker Compose file.</p>
+  @if (canOperate()) {
+  <a routerLink="/apps/new" class="button primary">New app</a> }
+</section>
+}

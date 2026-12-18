@@ -63,7 +63,10 @@ When backend API schemas change:
 ## Key Areas
 - `src/app/core/config/app-env.ts` - runtime API/WS base resolution
 - `src/app/core/services/*` - auth, API, realtime services
-- `src/app/pages/dashboard/*` - operator UI
+- `src/app/pages/workspace/*` - shared navigation, feedback, confirmations, and refresh lifecycle
+- `src/app/pages/apps/*` - app list and new-app flow
+- `src/app/pages/apps/app-detail/*` - app header and scoped app state; Overview, History, Logs, and Settings each have their own folder with TypeScript, HTML, and SCSS
+- `src/app/pages/system/*` - system metrics
 - `src/app/pages/login/*` - login flow
 - `src/app/rest-api/*` - generated OpenAPI client
 

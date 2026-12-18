@@ -1,0 +1,189 @@
+<a routerLink="/apps" class="button back"
+  ><i class="pi pi-arrow-left" aria-hidden="true"></i> Apps</a
+>
+<div class="page-head">
+  <div>
+    <h1>New app</h1>
+    <p>
+      The first deployment starts Slot A as production and Slot B as staging.
+    </p>
+  </div>
+</div>
+@if (!canOperate()) {
+<p class="notice warning">An operator or admin can deploy apps.</p>
+} @else {
+<form
+  class="editor"
+  ngNativeValidate
+  (ngSubmit)="createApp()"
+  (input)="review.set(null)"
+>
+  @if (!review()) {
+  <fieldset class="runtime-picker">
+    <legend>Deployment source</legend>
+    <label class="choice" [class.selected]="draft.runtime === 'docker'">
+      <input
+        type="radio"
+        name="runtime"
+        [(ngModel)]="draft.runtime"
+        value="docker"
+      />
+      <span
+        ><strong>Docker image</strong
+        ><small>One image and an HTTP port.</small></span
+      >
+    </label>
+    <label class="choice" [class.selected]="draft.runtime === 'docker-compose'">
+      <input
+        type="radio"
+        name="runtime"
+        [(ngModel)]="draft.runtime"
+        value="docker-compose"
+      />
+      <span
+        ><strong>Docker Compose</strong
+        ><small>A Compose file with prebuilt images.</small></span
+      >
+    </label>
+  </fieldset>
+  <label
+    >App name
+    <input
+      name="name"
+      [(ngModel)]="draft.name"
+      placeholder="orders-api"
+      required
+      maxlength="32"
+  /></label>
+  @if (draft.runtime === 'docker') {
+  <div class="fields">
+    <label
+      >Image reference
+      <input
+        name="image"
+        [(ngModel)]="draft.image"
+        placeholder="ghcr.io/acme/orders:1.0"
+        required
+    /></label>
+    <label
+      >Container HTTP port
+      <input
+        name="port"
+        type="number"
+        [(ngModel)]="draft.port"
+        min="1"
+        max="65535"
+        required
+    /></label>
+  </div>
+  } @else {
+  <label
+    >Compose YAML
+    <textarea
+      name="yaml"
+      [(ngModel)]="draft.yaml"
+      rows="9"
+      spellcheck="false"
+      required
+    ></textarea>
+  </label>
+  <label class="file-label"
+    >Or upload a Compose file
+    <input type="file" accept=".yml,.yaml" (change)="uploadCompose($event)"
+  /></label>
+  <p class="subdued">
+    Expose one HTTP port per routed service. Switchyard creates separate
+    projects for the two slots.
+  </p>
+  }
+  <details>
+    <summary>Advanced settings</summary>
+    <div class="detail-body">
+      <label
+        >Description <input name="description" [(ngModel)]="draft.description"
+      /></label>
+      <div class="fields">
+        <label
+          >Health check
+          <select name="health" [(ngModel)]="draft.healthMode">
+            <option value="container">Docker health check</option>
+            <option value="endpoint">HTTP endpoint</option>
+            <option value="disabled">Disabled</option>
+          </select></label
+        >
+        @if (draft.healthMode === 'endpoint') {
+        <label
+          >Health check path
+          <input
+            name="health-path"
+            [(ngModel)]="draft.healthPath"
+            placeholder="/healthz"
+            required
+        /></label>
+        }
+      </div>
+      <label
+        >Environment variables
+        <textarea
+          name="variables"
+          [(ngModel)]="draft.variables"
+          rows="3"
+          placeholder="KEY=value"
+          spellcheck="false"
+        ></textarea>
+      </label>
+      <div class="fields">
+        <label
+          >Registry host
+          <input name="registry-host" [(ngModel)]="draft.registryHost"
+        /></label>
+        <label
+          >Registry username
+          <input
+            name="registry-user"
+            [(ngModel)]="draft.registryUser"
+            autocomplete="off"
+        /></label>
+        <label
+          >Registry token
+          <input
+            name="registry-password"
+            type="password"
+            [(ngModel)]="draft.registryPassword"
+            autocomplete="new-password"
+        /></label>
+      </div>
+    </div>
+  </details>
+  } @else if (review(); as checked) {
+  <section aria-labelledby="review-title">
+    <h2 id="review-title">Review {{ checked.name }}</h2>
+    <p>
+      Switchyard will start both slots and route production traffic to Slot A.
+    </p>
+    @for (route of checked.routes; track route.live) {
+    <dl class="route-preview">
+      <div>
+        <dt>Staging URL</dt>
+        <dd>{{ route.preview }}</dd>
+      </div>
+      <div>
+        <dt>Production URL</dt>
+        <dd>{{ route.live }}</dd>
+      </div>
+    </dl>
+    }
+  </section>
+  }
+  <div class="actions">
+    @if (review()) {
+    <button type="button" (click)="review.set(null)" [disabled]="busy()">
+      Edit details
+    </button>
+    }
+    <button type="submit" class="primary" [disabled]="busy()">
+      {{ busy() ? 'Working…' : review() ? 'Deploy' : 'Review deployment' }}
+    </button>
+  </div>
+</form>
+}

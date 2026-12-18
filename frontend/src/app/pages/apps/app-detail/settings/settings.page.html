@@ -1,0 +1,227 @@
+@if (service(); as app) {
+<div class="section-head"><h2>App settings</h2></div>
+@if (canOperate()) {
+<div class="settings-grid">
+  <form
+    class="settings-card"
+    ngNativeValidate
+    (ngSubmit)="saveSettings()"
+    aria-labelledby="general-settings-title"
+  >
+    <section class="settings-section">
+      <h3 id="general-settings-title">General</h3>
+      <label
+        >Description
+        <textarea
+          name="description"
+          [(ngModel)]="settings.description"
+          rows="2"
+          placeholder="What does this app do?"
+        ></textarea>
+      </label>
+    </section>
+
+    <section class="settings-section" aria-labelledby="health-settings-title">
+      <div>
+        <h3 id="health-settings-title">Health &amp; traffic</h3>
+        <p class="subdued">Choose how Switchyard checks each slot.</p>
+      </div>
+      <div class="fields">
+        <label
+          >Health check
+          <select name="health" [(ngModel)]="settings.healthMode">
+            <option value="container">Docker health check</option>
+            <option value="endpoint">HTTP endpoint</option>
+            <option value="disabled">Disabled</option>
+          </select></label
+        >
+        @if (settings.healthMode === 'endpoint') {
+        <label
+          >Health path
+          <input
+            name="path"
+            [(ngModel)]="settings.healthPath"
+            placeholder="/healthz"
+            required
+        /></label>
+        }
+      </div>
+      <label class="failover-option">
+        <input
+          type="checkbox"
+          name="failover"
+          [(ngModel)]="settings.autoFailover"
+          [disabled]="settings.healthMode === 'disabled'"
+          aria-describedby="failover-help"
+        />
+        <span
+          ><strong>Automatic failover</strong
+          ><small id="failover-help"
+            >{{ settings.healthMode === 'disabled' ? 'Enable health checks to
+            use automatic failover.' : 'Route traffic to healthy staging after
+            repeated production failures.' }}</small
+          ></span
+        >
+      </label>
+    </section>
+
+    <section class="settings-section" aria-labelledby="registry-settings-title">
+      <div class="section-head">
+        <h3 id="registry-settings-title">Container registry</h3>
+        <span class="pill"
+          >{{ app.registryPasswordSet ? 'Credentials saved' : 'Public images'
+          }}</span
+        >
+      </div>
+      <label
+        >Registry host
+        <input
+          name="reg-host"
+          [(ngModel)]="settings.registryHost"
+          placeholder="ghcr.io"
+      /></label>
+      <div class="fields">
+        <label
+          >Username
+          <input
+            name="reg-user"
+            [(ngModel)]="settings.registryUser"
+            autocomplete="off"
+            placeholder="Registry username"
+        /></label>
+        <label
+          >{{ app.registryPasswordSet ? 'Replace token' : 'Access token' }}
+          <input
+            name="reg-pwd"
+            type="password"
+            [(ngModel)]="settings.registryPassword"
+            autocomplete="new-password"
+            placeholder="Enter a token"
+        /></label>
+      </div>
+      @if (app.registryPasswordSet) {
+      <small>Leave credentials blank to keep the saved values.</small>
+      <button
+        class="remove-credentials"
+        type="button"
+        [disabled]="busy() || !!pending()"
+        (click)="saveSettings(true)"
+      >
+        Remove credentials
+      </button>
+      }
+    </section>
+    <div class="settings-footer">
+      <button type="submit" class="primary" [disabled]="busy() || !!pending()">
+        Save settings
+      </button>
+    </div>
+  </form>
+
+  <form
+    class="settings-card variables-card"
+    (ngSubmit)="saveVariables()"
+    aria-labelledby="variables-title"
+  >
+    <section class="settings-section">
+      <div>
+        <h3 id="variables-title">Environment variables</h3>
+        <p class="subdued">Manage values for each slot.</p>
+      </div>
+      <fieldset class="slot-picker">
+        <legend>Slot</legend>
+        @for (slot of app.environments; track slot.id) {
+        <label
+          class="slot-choice"
+          [class.selected]="slotSettings.slot === slot.label"
+        >
+          <input
+            type="radio"
+            name="settings-slot"
+            [value]="slot.label"
+            [(ngModel)]="slotSettings.slot"
+            (ngModelChange)="slotSettings.remove = []"
+          />
+          <span
+            ><strong>{{ slotLabel(slot.label) }}</strong
+            ><small>{{ slot.isActive ? 'Production' : 'Staging' }}</small></span
+          >
+        </label>
+        }
+      </fieldset>
+      @if (settingsSlot(); as slot) { @if (slot.containerState === 'running') {
+      <p class="notice warning">
+        Stop {{ slotLabel(slot.label) }} before changing its variables.
+      </p>
+      }
+      <div class="stored-variables">
+        <span class="field-caption">Stored keys</span>
+        <ul class="keys">
+          @for (key of slot.envKeys ?? []; track key) {
+          <li>
+            <code>{{ key }}</code
+            ><label class="checkbox"
+              ><input
+                type="checkbox"
+                [checked]="slotSettings.remove.includes(key)"
+                (change)="toggleKey(key, $any($event.target).checked)"
+                [disabled]="slot.containerState === 'running'"
+              />
+              Remove</label
+            >
+          </li>
+          } @empty {
+          <li class="subdued">No variables stored for this slot.</li>
+          }
+        </ul>
+      </div>
+      <label
+        >Add or replace values
+        <textarea
+          name="variables"
+          [(ngModel)]="slotSettings.variables"
+          rows="7"
+          placeholder="LOG_LEVEL=info&#10;API_URL=https://api.example.com"
+          spellcheck="false"
+          [disabled]="slot.containerState === 'running'"
+          aria-describedby="variables-help"
+        ></textarea>
+      </label>
+      <small id="variables-help"
+        >Enter one KEY=value per line. Existing values stay saved until you
+        replace or remove them.</small
+      >
+      }
+    </section>
+    <div class="settings-footer">
+      <button
+        type="submit"
+        class="primary"
+        [disabled]="busy() || !!pending() || settingsSlot()?.containerState !== 'stopped'"
+      >
+        Save variables
+      </button>
+    </div>
+  </form>
+
+  <section class="danger-zone settings-danger">
+    <div>
+      <h3>Delete app</h3>
+      <p class="subdued">Permanently removes its routes, slots, and history.</p>
+    </div>
+    <button
+      type="button"
+      class="danger-button"
+      [disabled]="busy() || !!pending()"
+      (click)="deleteApp()"
+    >
+      Delete app
+    </button>
+  </section>
+</div>
+} @else {
+<p>
+  Health check: {{ app.healthCheckMode | titlecase }}. Automatic failover is {{
+  app.autoFailover ? 'enabled' : 'disabled' }}.
+</p>
+} }

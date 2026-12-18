@@ -1,0 +1,98 @@
+<app-page-status />
+@if (state.service(); as app) {
+<a routerLink="/apps" class="back"
+  ><i class="pi pi-arrow-left" aria-hidden="true"></i> Apps</a
+>
+<div class="page-head">
+  <div>
+    <h1>{{ app.name }}</h1>
+    <p>
+      {{ app.description || (state.preview()?.runtimeKind === 'docker-compose' ?
+      'Docker Compose' : 'Docker image') }}
+    </p>
+  </div>
+  <span class="pill" [class.problem]="needsAttention(app)"
+    >{{ appStatus(app) }}</span
+  >
+</div>
+<nav class="tabs" aria-label="App navigation">
+  <a
+    [routerLink]="['/apps', app.id]"
+    routerLinkActive="current"
+    [routerLinkActiveOptions]="{ exact: true }"
+    ariaCurrentWhenActive="page"
+    >Overview</a
+  >
+  <a
+    [routerLink]="['/apps', app.id, 'history']"
+    routerLinkActive="current"
+    ariaCurrentWhenActive="page"
+    >History</a
+  >
+  <a
+    [routerLink]="['/apps', app.id, 'logs']"
+    routerLinkActive="current"
+    ariaCurrentWhenActive="page"
+    >Logs</a
+  >
+  <a
+    [routerLink]="['/apps', app.id, 'settings']"
+    routerLinkActive="current"
+    ariaCurrentWhenActive="page"
+    >Settings</a
+  >
+</nav>
+@if (app.routingStatus === 'uncertain' || app.routingStatus === 'unavailable') {
+<p class="notice warning" role="status">
+  {{ app.routingStatus === 'uncertain' ? 'Caddy could not confirm the current
+  route.' : 'Caddy is unavailable.' }} @if (actions.canOperate()) {
+  <button
+    type="button"
+    class="inline"
+    [disabled]="actions.busy()"
+    (click)="state.reconcile()"
+  >
+    Reconcile routes
+  </button>
+  }
+</p>
+} @if (state.pending(); as operation) {
+<p class="notice" role="status">
+  <i class="pi pi-clock" aria-hidden="true"></i> {{
+  operationLabel(operation.kind) }} · {{ operation.step }}
+</p>
+} @else if (state.latest(); as operation) { @if (operation.error) {
+<div class="notice danger" role="alert">
+  <strong
+    >{{ operationLabel(operation.kind) }} · {{ operation.status | titlecase
+    }}</strong
+  >
+  <span>{{ operation.error }}</span>
+  @if (operation.kind === 'deploy') {
+  <a [routerLink]="['/apps', app.id, 'logs']">Open logs</a>
+  @if (actions.canOperate()) {
+  <button
+    class="inline"
+    type="button"
+    [disabled]="actions.busy()"
+    (click)="state.retryRelease()"
+  >
+    Retry deployment
+  </button>
+  <button class="inline" type="button" (click)="state.openRelease()">
+    Edit release
+  </button>
+  } } @else if (operation.kind === 'promote' && actions.canOperate()) {
+  <button
+    type="button"
+    class="inline"
+    [disabled]="actions.busy()"
+    (click)="state.reconcile()"
+  >
+    Reconcile routes
+  </button>
+  }
+</div>
+} } }
+<router-outlet />
+<app-deploy-release />

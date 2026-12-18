@@ -1,0 +1,19 @@
+dialog {
+  width: min(95vw, 30rem);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  box-shadow: var(--shadow);
+  padding: 1.1rem;
+}
+dialog::backdrop {
+  background: #1019239c;
+}
+dialog p {
+  color: var(--muted);
+  margin: 0.7rem 0 1rem;
+}
+dialog .actions {
+  justify-content: flex-end;
+}

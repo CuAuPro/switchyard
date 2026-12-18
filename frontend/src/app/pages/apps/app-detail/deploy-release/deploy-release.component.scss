@@ -1,0 +1,15 @@
+@use "../../../workspace/page";
+@use "../../../workspace/editor";
+@use "../../../workspace/dialog";
+:host {
+  display: contents;
+}
+.release-dialog {
+  width: min(95vw, 48rem);
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+.release-dialog .editor {
+  border: 0;
+  padding: 0;
+}

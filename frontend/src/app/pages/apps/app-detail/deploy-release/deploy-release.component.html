@@ -1,0 +1,76 @@
+<dialog
+  #releaseDialog
+  class="release-dialog"
+  (close)="app.releaseSlot.set(null)"
+  aria-labelledby="release-title"
+>
+  @if (releaseSlot(); as selected) {
+    <form class="editor" ngNativeValidate (ngSubmit)="deploy()">
+      @if (error()) {
+        <p class="notice danger" role="alert">{{ error() }}</p>
+      }
+      <div>
+        <h2 id="release-title">Deploy to {{ slotLabel(selected.label) }}</h2>
+        <p>This replaces the release on the selected slot.</p>
+      </div>
+      <label
+        >Release label (optional)
+        <input
+          name="version"
+          [(ngModel)]="release.version"
+          maxlength="120"
+          placeholder="Uses the image reference when left blank"
+      /></label>
+      @if (selected.runtimeKind === "docker-compose") {
+        <label
+          >Compose YAML
+          <textarea
+            name="compose"
+            [(ngModel)]="release.yaml"
+            spellcheck="false"
+            rows="8"
+            required
+          ></textarea>
+        </label>
+        <label class="file-label"
+          >Or upload a Compose file
+          <input
+            type="file"
+            accept=".yml,.yaml"
+            (change)="uploadCompose($event)"
+        /></label>
+      } @else {
+        <div class="fields">
+          <label
+            >Docker image
+            <input
+              name="img"
+              [(ngModel)]="release.image"
+              placeholder="ghcr.io/acme/orders:2.1"
+              required
+          /></label>
+          <label
+            >Container HTTP port
+            <input
+              name="release-port"
+              type="number"
+              [(ngModel)]="release.port"
+              min="1"
+              max="65535"
+              required
+          /></label>
+        </div>
+      }
+      <div class="actions">
+        <button type="button" (click)="closeRelease()">Cancel</button
+        ><button
+          type="submit"
+          class="primary"
+          [disabled]="busy() || !!pending()"
+        >
+          Deploy
+        </button>
+      </div>
+    </form>
+  }
+</dialog>

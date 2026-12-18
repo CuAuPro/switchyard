@@ -1,0 +1,48 @@
+@use "../../../workspace/page";
+.log-tools {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.log-tools {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+.log-output {
+  min-height: 16rem;
+  max-height: 62vh;
+  overflow: auto;
+  padding: 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+}
+.log-line {
+  display: grid;
+  grid-template-columns: 5.2rem minmax(6rem, 12rem) minmax(0, 1fr);
+  gap: 0.55rem;
+  font:
+    0.86rem/1.45 ui-monospace,
+    Consolas,
+    monospace;
+  padding: 0.26rem 0.2rem;
+}
+.log-line time,
+.log-line span {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.log-line code {
+  white-space: pre-wrap;
+}
+.log-error {
+  color: var(--danger);
+}
+
+@media (max-width: 680px) {
+  .log-line {
+    grid-template-columns: 5.2rem minmax(0, 1fr);
+  }
+  .log-line code {
+    grid-column: 1 / -1;
+  }
+}

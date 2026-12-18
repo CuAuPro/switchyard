@@ -1,0 +1,135 @@
+@use "../../../workspace/page";
+.slot {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  padding: 1rem;
+  min-width: 0;
+}
+.slot {
+  display: grid;
+  align-content: start;
+  gap: 0.8rem;
+}
+.slot.live-slot {
+  border-color: var(--accent);
+}
+.slot-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+  gap: 0.6rem;
+}
+.route-link {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  margin-top: 0.35rem;
+}
+.slot-actions {
+  justify-content: space-between;
+}
+.slot-menu {
+  position: relative;
+}
+.menu-items {
+  position: absolute;
+  right: 0;
+  z-index: 1;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  box-shadow: var(--shadow);
+  width: min(15rem, 72vw);
+  padding: 0.6rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.slot-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: stretch;
+}
+.slot-images {
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.slot-images code {
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.slot-resources {
+  border-top: 1px solid var(--line);
+  padding-top: 0.8rem;
+  min-width: 0;
+}
+.resource-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.resource-heading h3 {
+  font-size: 0.9rem;
+}
+.resource-summary,
+.resource-rates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 0.65rem 0;
+}
+.resource-summary dd {
+  font-size: 0.95rem;
+}
+.resource-rates dd {
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.metrics-stale {
+  opacity: 0.6;
+}
+.slot-resources summary {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.service-metrics {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0.7rem 0;
+}
+.service-metrics > div {
+  background: var(--surface-alt);
+  border-radius: 0.45rem;
+  padding: 0.65rem;
+  min-width: 0;
+}
+.service-metrics > div > small {
+  margin-left: 0.5rem;
+}
+.resource-sampled {
+  display: block;
+  margin-top: 0.3rem;
+}
+
+@media (max-width: 680px) {
+  .slots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .menu-items {
+    position: static;
+    box-shadow: none;
+  }
+}

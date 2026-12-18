@@ -1,0 +1,229 @@
+@if (service(); as app) {
+<div class="slots">
+  @for (slot of app.environments; track slot.id) {
+  <section class="slot" [class.live-slot]="slot.isActive">
+    <div class="slot-head">
+      <h2>{{ slotLabel(slot.label) }}</h2>
+      <span class="pill" [class.live]="slot.isActive"
+        >{{ slot.isActive ? 'Production' : 'Staging' }}</span
+      >
+    </div>
+    <dl class="slot-facts">
+      @if (slot.revision && slot.revision !== slot.images?.[0]?.image) {
+      <div>
+        <dt>Release</dt>
+        <dd>{{ slot.revision }}</dd>
+      </div>
+      }
+      <div>
+        <dt>Container</dt>
+        <dd>{{ slot.containerState | titlecase }}</dd>
+      </div>
+      <div>
+        <dt>Health</dt>
+        <dd>{{ healthLabel(slot) | titlecase }}</dd>
+      </div>
+    </dl>
+    @if (slot.images?.length) {
+    <dl class="slot-images">
+      @for (image of slot.images; track image.name) {
+      <div>
+        <dt>{{ image.name || 'Docker image' }}</dt>
+        <dd><code>{{ image.image }}</code></dd>
+      </div>
+      }
+    </dl>
+    } @if (!slot.revision) {
+    <p class="subdued">No release deployed to this slot yet.</p>
+    } @for (route of app.routes; track route.kind + route.url) { @if
+    ((slot.isActive && route.kind === 'live') || (!slot.isActive &&
+    slot.containerState === 'running' && route.kind === 'preview' && route.slot
+    === slot.label)) {
+    <a class="route-link" [href]="route.url" target="_blank" rel="noopener"
+      >{{ route.url }} <i class="pi pi-external-link" aria-hidden="true"></i
+    ></a>
+    } } @if (canOperate()) {
+    <div class="actions">
+      <button
+        type="button"
+        [disabled]="slot.isActive || busy() || !!pending()"
+        [title]="slot.isActive ? 'Route traffic to the other slot before deploying here.' : 'Deploy to this slot'"
+        (click)="openRelease(slot)"
+      >
+        Deploy
+      </button>
+      @if (slot.isActive) {
+      <span class="subdued">Receiving live traffic</span>
+      } @else {
+      <button
+        type="button"
+        class="primary"
+        [disabled]="!isPromotable(slot) || app.routingStatus !== 'ready' || busy() || !!pending()"
+        (click)="confirmPromotion(slot)"
+      >
+        Route traffic here
+      </button>
+      @if (slot.containerState === 'stopped' && slot.revision) {
+      <button
+        type="button"
+        [disabled]="busy() || !!pending()"
+        (click)="slotAction(slot, 'start')"
+      >
+        Start slot
+      </button>
+      } }
+    </div>
+    }
+    <div class="slot-actions">
+      <a
+        class="button"
+        [routerLink]="['/apps', app.id, 'logs']"
+        [queryParams]="{ slot: slot.label }"
+        >View logs</a
+      >
+      @if (canOperate()) {
+      <details class="slot-menu">
+        <summary>Slot actions</summary>
+        <div class="menu-items">
+          <button
+            type="button"
+            [disabled]="slot.isActive || slot.containerState !== 'running' || busy() || !!pending() || app.routingStatus === 'uncertain'"
+            (click)="slotAction(slot, 'stop')"
+          >
+            Stop slot
+          </button>
+          <button
+            type="button"
+            [disabled]="slot.isActive || slot.containerState !== 'stopped' || !slot.revision || busy() || !!pending() || app.routingStatus === 'uncertain'"
+            (click)="slotAction(slot, 'remove')"
+          >
+            Remove container
+          </button>
+          @if (slot.isActive) {
+          <small>Switch traffic before stopping this slot.</small> }
+        </div>
+      </details>
+      }
+    </div>
+    <section
+      class="slot-resources"
+      [attr.aria-label]="slotLabel(slot.label) + ' resources'"
+    >
+      <div class="resource-heading">
+        <h3>Resources</h3>
+        <small
+          >{{ resourcesError() || (slot.containerState === 'running' ? 'Last 30
+          min · every 10s' : 'Slot stopped') }}</small
+        >
+      </div>
+      @if (slotResources(slot.id); as metrics) {
+      <dl class="resource-summary" [class.metrics-stale]="!!resourcesError()">
+        <div>
+          <dt>CPU</dt>
+          <dd>{{ cpuUsage(metrics.cpuPercent) }}</dd>
+          <app-resource-trend
+            label="CPU"
+            [points]="resourceTrend(slot.id, 'cpuPercent')"
+          />
+        </div>
+        <div>
+          <dt>
+            RAM · used / limit{{ metrics.containers.length > 1 ? ' (sum)' : ''
+            }}
+          </dt>
+          <dd>{{ memoryUsage(metrics) }}</dd>
+          <app-resource-trend
+            label="RAM"
+            unit="bytes"
+            [points]="resourceTrend(slot.id, 'memoryBytes')"
+          />
+        </div>
+      </dl>
+      <details>
+        <summary>More metrics</summary>
+        <dl class="resource-rates">
+          <div>
+            <dt>Network received</dt>
+            <dd>{{ bytes(metrics.networkRxBytesPerSecond, true) }}</dd>
+            <app-resource-trend
+              label="Network received"
+              unit="bytesPerSecond"
+              [points]="resourceTrend(slot.id, 'networkRxBytesPerSecond')"
+            />
+          </div>
+          <div>
+            <dt>Network sent</dt>
+            <dd>{{ bytes(metrics.networkTxBytesPerSecond, true) }}</dd>
+            <app-resource-trend
+              label="Network sent"
+              unit="bytesPerSecond"
+              [points]="resourceTrend(slot.id, 'networkTxBytesPerSecond')"
+            />
+          </div>
+          <div>
+            <dt>Disk read</dt>
+            <dd>{{ bytes(metrics.diskReadBytesPerSecond, true) }}</dd>
+            <app-resource-trend
+              label="Disk read"
+              unit="bytesPerSecond"
+              [points]="resourceTrend(slot.id, 'diskReadBytesPerSecond')"
+            />
+          </div>
+          <div>
+            <dt>Disk written</dt>
+            <dd>{{ bytes(metrics.diskWriteBytesPerSecond, true) }}</dd>
+            <app-resource-trend
+              label="Disk written"
+              unit="bytesPerSecond"
+              [points]="resourceTrend(slot.id, 'diskWriteBytesPerSecond')"
+            />
+          </div>
+        </dl>
+        @if (metrics.containers.length > 1) {
+        <div class="service-metrics">
+          @for (container of metrics.containers; track container.id) {
+          <div>
+            <strong>{{ container.service }}</strong
+            ><small>{{ container.state | titlecase }}</small>
+            <dl class="resource-rates">
+              <div>
+                <dt>CPU</dt>
+                <dd>{{ cpuUsage(container.cpuPercent) }}</dd>
+              </div>
+              <div>
+                <dt>RAM · used / limit</dt>
+                <dd>{{ memoryUsage(container) }}</dd>
+              </div>
+              <div>
+                <dt>Network received / sent</dt>
+                <dd>
+                  {{ bytes(container.networkRxBytesPerSecond, true) }} / {{
+                  bytes(container.networkTxBytesPerSecond, true) }}
+                </dd>
+              </div>
+              <div>
+                <dt>Disk read / written</dt>
+                <dd>
+                  {{ bytes(container.diskReadBytesPerSecond, true) }} / {{
+                  bytes(container.diskWriteBytesPerSecond, true) }}
+                </dd>
+              </div>
+            </dl>
+          </div>
+          }
+        </div>
+        }
+        <small class="resource-sampled"
+          >Sampled {{ resources()?.timestamp | date: 'mediumTime' }}</small
+        >
+      </details>
+      } @else {
+      <p class="subdued">
+        {{ resourcesError() || 'Loading resource metrics…' }}
+      </p>
+      }
+    </section>
+  </section>
+  }
+</div>
+}

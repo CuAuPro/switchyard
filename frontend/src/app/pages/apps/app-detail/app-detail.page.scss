@@ -1,0 +1,24 @@
+@use "../../workspace/page";
+.tabs {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.45rem;
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.tabs a {
+  padding: 0.55rem 0.65rem;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 650;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+}
+.tabs a.current {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.tabs a:hover {
+  background: var(--surface-alt);
+}

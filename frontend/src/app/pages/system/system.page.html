@@ -1,0 +1,67 @@
+<app-page-status />
+<div class="page-head">
+  <div>
+    <h1>System</h1>
+    <p>Resource usage for the Switchyard runtime and managed containers.</p>
+  </div>
+  <button type="button" (click)="refresh()">Refresh</button>
+</div>
+@if (stats(); as metrics) {
+<p class="subdued">Sampled {{ metrics.timestamp | date: 'mediumTime' }}</p>
+<dl class="system-metrics">
+  <div>
+    <dt>Switchyard runtime</dt>
+    <dd>{{ metrics.host.hostname }}</dd>
+  </div>
+  <div>
+    <dt>CPU usage</dt>
+    <dd>
+      {{ metrics.host.cpu.usagePercent === null ? 'Unavailable' :
+      (metrics.host.cpu.usagePercent | number: '1.0-1') + '%' }}
+    </dd>
+  </div>
+  <div>
+    <dt>Memory usage</dt>
+    <dd>
+      {{ metrics.host.memory.usagePercent === null ? 'Unavailable' :
+      (metrics.host.memory.usagePercent | number: '1.0-1') + '%' }}
+    </dd>
+  </div>
+  <div>
+    <dt>Runtime disk</dt>
+    <dd>
+      {{ metrics.host.disk.usedBytes === null ? 'Unavailable' :
+      (metrics.host.disk.usedBytes / 1073741824 | number: '1.0-1') + ' GiB used'
+      }}
+    </dd>
+  </div>
+</dl>
+<h2>Managed containers</h2>
+<div class="app-list">
+  @for (container of metrics.docker.containers; track container.environmentId) {
+  <div class="app-row">
+    <div>
+      <a [routerLink]="['/apps', container.serviceId]"
+        >{{ container.serviceName }}</a
+      ><small
+        >{{ slotLabel(container.environmentLabel) }} · {{
+        container.containerName }}</small
+      >
+    </div>
+    <span class="pill">{{ container.state | titlecase }}</span>
+    <div class="app-field">
+      <small>CPU</small
+      ><span
+        >{{ container.cpuPercent ?? '—' }}{{ container.cpuPercent !== null ? '%'
+        : '' }}</span
+      >
+    </div>
+    <div class="app-field">
+      <small>Memory</small><span>{{ container.memUsage ?? '—' }}</span>
+    </div>
+  </div>
+  } @empty {
+  <p class="empty">No managed containers yet.</p>
+  }
+</div>
+}

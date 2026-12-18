@@ -1,0 +1,84 @@
+@if (service(); as app) {
+<div class="section-head">
+  <h2>Logs</h2>
+  <span class="pill" role="status">{{ logState() }}</span>
+</div>
+<div class="log-tools">
+  <label
+    >Slot
+    <select [ngModel]="logSlot()" (ngModelChange)="selectLogSlot($event)">
+      @for (slot of app.environments; track slot.id) {
+      <option [value]="slot.label">{{ slotLabel(slot.label) }}</option>
+      }
+    </select></label
+  >
+  <label
+    >Service
+    <select
+      [ngModel]="logComponent()"
+      (ngModelChange)="logComponent.set($event)"
+    >
+      <option value="">All services</option>
+      @for (component of logComponents(); track component) {
+      <option [value]="component">{{ component }}</option>
+      }
+    </select></label
+  >
+  <label
+    >Search
+    <input
+      type="search"
+      [ngModel]="logSearch()"
+      (ngModelChange)="logSearch.set($event)"
+      placeholder="Filter log lines"
+  /></label>
+  <label
+    >Recent lines
+    <select
+      [ngModel]="logTail()"
+      (ngModelChange)="logTail.set(+$event); followLogs()"
+    >
+      <option value="100">100</option>
+      <option value="500">500</option>
+      <option value="1000">1,000</option>
+    </select></label
+  >
+</div>
+<div class="actions log-actions">
+  @if (logState() === 'Following' || logState() === 'Connecting') {
+  <button type="button" (click)="pauseLogs()">Pause</button>
+  } @else {
+  <button type="button" (click)="followLogs()">
+    {{ logState() === 'Paused' ? 'Resume' : 'Reconnect' }}
+  </button>
+  }
+  <button
+    type="button"
+    [disabled]="!visibleLines().length"
+    (click)="copyLogs()"
+  >
+    Copy
+  </button>
+  <button
+    type="button"
+    [disabled]="!visibleLines().length"
+    (click)="downloadLogs()"
+  >
+    Download
+  </button>
+</div>
+@if (logError()) {
+<p class="notice warning" role="alert">{{ logError() }}</p>
+}
+<div #logOutput class="log-output" aria-label="Log lines" tabindex="0">
+  @for (line of visibleLines(); track $index) {
+  <div class="log-line" [class.log-error]="line.error">
+    <time [attr.datetime]="line.timestamp"
+      >{{ line.timestamp | date: 'HH:mm:ss' }}</time
+    ><span>{{ line.app }}</span><code>{{ line.message }}</code>
+  </div>
+  } @empty {
+  <p>{{ logSearch() ? 'No matching log lines.' : 'No log lines yet.' }}</p>
+  }
+</div>
+}

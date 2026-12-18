@@ -1,0 +1,10 @@
+@use "../../../workspace/page";
+.timeline {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+}
+.timeline small,
+.timeline time {
+  display: block;
+}
