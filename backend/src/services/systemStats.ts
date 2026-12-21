@@ -145,7 +145,7 @@ export const getSystemStats = async () => {
               };
         return {
           serviceId: service.id,
-          serviceName: service.name,
+          serviceName: service.displayName ?? service.name,
           environmentId: environment.id,
           environmentLabel: environment.label,
           containerName,

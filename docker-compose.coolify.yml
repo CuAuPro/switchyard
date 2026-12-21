@@ -1,6 +1,6 @@
 # Standalone definition for Coolify's Docker Compose UI.
 # Paste this whole file, or select it as the Compose location for a Git resource.
-# Set JWT_SECRET and ROUTER_DOMAIN in Coolify Environment Variables.
+# Set JWT_SECRET and ROUTER_CONSOLE_HOST in Coolify Environment Variables.
 # Assign all public domains to caddy, internal port 80. No host ports required.
 
 x-logging: &app-logging
@@ -21,7 +21,7 @@ services:
     environment:
       # References expose the two required inputs in Coolify's UI.
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in Coolify}
-      ROUTER_DOMAIN: ${ROUTER_DOMAIN:?Set ROUTER_DOMAIN in Coolify}
+      ROUTER_CONSOLE_HOST: ${ROUTER_CONSOLE_HOST:?Set ROUTER_CONSOLE_HOST in Coolify}
       # This deployment deliberately puts TLS at the Coolify proxy.
       ROUTER_BEHIND_PROXY: "true"
     volumes:

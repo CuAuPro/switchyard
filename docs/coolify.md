@@ -11,11 +11,11 @@ Browser -- HTTPS :443 --> Coolify proxy -- HTTP --> Switchyard Caddy :80 --> sel
 Use an image built with reverse-proxy mode support. The standalone [`docker-compose.coolify.yml`](../docker-compose.coolify.yml) is the complete deployment definition; do not combine it with the base file or other overrides.
 
 1. In Coolify, create a **Docker Compose Empty** resource and paste the entire file. For a Git-based Compose resource, set Docker Compose Location to `/docker-compose.coolify.yml` instead.
-2. In the resource's **Environment Variables**, enter your secret and public base domain:
+2. In the resource's **Environment Variables**, enter your secret and complete console hostname:
 
    ```dotenv
    JWT_SECRET=<your-long-random-secret>
-   ROUTER_DOMAIN=domain.com
+   ROUTER_CONSOLE_HOST=console.something.domain
    ```
 
 3. Configure the three domains listed below on the **caddy** service, using public HTTPS and internal target port **80**. Do not assign them to the `switchyard` backend service.
@@ -27,17 +27,17 @@ The Coolify definition enables `ROUTER_BEHIND_PROXY=true`, uses backend defaults
 
 No host HTTP port is required. Coolify reaches Caddy's container directly on internal port `80`.
 
-`ROUTER_DOMAIN` is your public base domain. Leave the default internal Caddy/console origins unchanged for this Docker deployment. Custom Caddy certificate/key settings are ignored in proxy mode because TLS belongs to Coolify. Both the console and managed workloads receive HTTPS forwarding headers, while public links remain `https://` on standard `443`.
+Set each app’s full production hostname in Switchyard’s New app screen or App settings. It is independent of the console hostname. Leave the default internal Caddy/console origins unchanged for this Docker deployment. Custom Caddy certificate/key settings are ignored in proxy mode because TLS belongs to Coolify. Both the console and managed workloads receive HTTPS forwarding headers, while public links remain `https://` on standard `443`.
 
 ## Forward the three domains
 
-For an app registered in Switchyard with the name `app`, configure these three public HTTPS domains to use the **same Switchyard Caddy upstream**:
+For an app with production hostname `ui.otk.example.com` and console hostname `console.something.domain`, configure these three public HTTPS domains to use the **same Switchyard Caddy upstream**:
 
 | Public hostname | Switchyard destination |
 | --- | --- |
-| `console.domain.com` | Switchyard console, API, and WebSocket endpoint |
-| `app.domain.com` | Current production slot |
-| `staging-app.domain.com` | Current staging slot |
+| `console.something.domain` | Switchyard console, API, and WebSocket endpoint |
+| `ui.otk.example.com` | Current production slot |
+| `staging-ui.otk.example.com` | Current staging slot |
 
 Create matching DNS records pointing to the Coolify server. Keep each request's original Host header. Let Coolify terminate HTTPS and preserve WebSocket upgrades. Promotion changes Switchyard's internal route; it needs no Coolify route change.
 
@@ -45,10 +45,10 @@ Assign all three domains to the `caddy` service with HTTPS and internal target p
 
 See Coolify's [Domains](https://coolify.io/docs/core/networking/domains) and [Networking](https://coolify.io/docs/core/networking-in-coolify) documentation for the UI settings.
 
-Only those three domains need forwarding for console, production, and staging. If you also use Switchyard's direct slot links, forward `slot-a-app.domain.com` and `slot-b-app.domain.com` too. Additional apps need their own production/staging domains or a wildcard route and certificate covering them. Wildcard DNS alone does not create proxy routes.
+Only those three domains need forwarding for console, production, and staging. If you also use Switchyard's direct slot links, forward `slot-a-ui.otk.example.com` and `slot-b-ui.otk.example.com` too. Additional apps need their own production/staging domains or a wildcard route and certificate covering them. Wildcard DNS alone does not create proxy routes.
 
 ## Verify
 
 After deploying the new Switchyard image, check that the console loads through HTTPS, its WebSocket connects through `wss://`, and its app links use HTTPS without the private upstream port. Deploy to staging and promote; the same production/staging hostnames should then reach their newly assigned slots.
 
-Use the actual hostname configured in `ROUTER_DOMAIN`. Assign application domains to Caddy rather than directly to Switchyard's API port `4201`, so requests pass through slot routing.
+Use your configured console hostname and each app’s generated hostnames. Assign application domains to Caddy rather than directly to Switchyard's API port `4201`, so requests pass through slot routing.

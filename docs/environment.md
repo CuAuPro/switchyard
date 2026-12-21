@@ -19,8 +19,7 @@ The backend always listens on `4201`. Switchyard's own listening port is not con
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `ROUTER_DOMAIN` | `localhost` | Public base domain, without scheme, port, or path. `apps.example.com` produces `console.apps.example.com`, `<app>.apps.example.com`, staging hosts, and slot hosts. Configure DNS for these names to reach Caddy. |
-| `ROUTER_CONSOLE_SUBDOMAIN` | `console` | Console hostname prefix. An empty value disables the generated console route. |
+| `ROUTER_CONSOLE_HOST` | Required | Complete console hostname, such as `console.internal.example.org`, without a scheme, port, or path. It is independent of app hostnames. |
 | `ROUTER_BEHIND_PROXY` | `false` | Set `true` when Coolify or another proxy terminates public HTTPS. Caddy serves internal HTTP on `80`, public links stay HTTPS on `443`, and Caddy passes HTTPS forwarding headers to upstream apps. Use the proxy Compose override to avoid binding host `443`. |
 | `ROUTER_HTTP_PORT` | Unset: HTTP unpublished | Explicit host port for plain HTTP. For standalone HTTP include `docker-compose.http.yml`; behind an HTTPS proxy include `docker-compose.proxy.yml` instead. Setting the variable alone does not publish HTTP. Use a valid port such as `8080`. |
 | `CADDY_TLS_CERT_FILE` | Unset | Custom certificate path inside Caddy. Set together with the key path and add the corresponding read-only file mounts to Caddy. |
@@ -74,7 +73,7 @@ Caddy's `CADDY_ADMIN` is set directly in Compose to `0.0.0.0:2019` for the boots
 
 ## Frontend and deployed applications
 
-The console uses its browser origin for API/WebSocket connections. When Angular runs locally on `4200`, it uses backend `4201`. There are no frontend `.env` variables. Custom integrations can set the browser globals `__SWITCHYARD_API_BASE__`, `__SWITCHYARD_WS_BASE__`, and `__SWITCHYARD_ROUTER_DOMAIN__` before the frontend loads; these are not environment variables and are not injected from `.env`.
+The console uses its browser origin for API/WebSocket connections. When Angular runs locally on `4200`, it uses backend `4201`. There are no frontend `.env` variables. Custom integrations can set the browser globals `__SWITCHYARD_API_BASE__` and `__SWITCHYARD_WS_BASE__` before the frontend loads; these are not environment variables and are not injected from `.env`.
 
 Switchyard's root `.env` configures Switchyard itself. Variables pasted/uploaded for a managed slot configure that workload instead. Image workloads receive `PORT` and `APP_PORT` based on their configured application port; these do not change Switchyard's own fixed port. Compose services also receive their configured service port through those runtime variables.
 
@@ -88,4 +87,14 @@ Other env-file names/paths remain unsupported because the UI supplies one variab
 
 See [the Coolify deployment guide](coolify.md) for deployment through the UI and the three-domain setup. `ROUTER_BEHIND_PROXY=true` separates internal HTTP from public HTTPS. It does not publish a host port by itself. Use `docker-compose.proxy.yml` to replace the standalone `443:443` mapping with your explicitly selected HTTP port. Alternatively, when Coolify reaches Caddy over a shared Docker network, remove host mappings and target Caddy's internal `80` directly. Do not combine the standalone HTTP and proxy overrides.
 
-For Coolify's UI deployment, use the complete `docker-compose.coolify.yml` on its own. It explicitly enables proxy mode and declares the required `JWT_SECRET` / `ROUTER_DOMAIN` inputs; Coolify supplies the resource `.env`. No host HTTP port is required in that topology. See [the UI deployment steps](coolify.md#deploy-entirely-through-coolifys-ui).
+For Coolify's UI deployment, use the complete `docker-compose.coolify.yml` on its own. It explicitly enables proxy mode and declares the required `JWT_SECRET` / `ROUTER_CONSOLE_HOST` inputs; Coolify supplies the resource `.env`. No host HTTP port is required in that topology. See [the UI deployment steps](coolify.md#deploy-entirely-through-coolifys-ui).
+
+## App hostnames
+
+Each app requires a full production `hostname` when created, such as `ui.otk.example.com`; its display name can be `Frontend of App`. The label is preserved as typed, while Switchyard derives a separate stable Docker/Compose identifier such as `frontend-of-app`. Configure other apps independently, such as `api.other-project.net`. No global app domain or console-subdomain setting is used.
+
+Switchyard derives `staging-ui.otk.example.com`, `slot-a-ui.otk.example.com`, and `slot-b-ui.otk.example.com`. For Compose with multiple routed services, the first label gains the service name: `ui--web.otk.example.com`, with the same staging/slot prefixes. All generated addresses must be valid and distinct from other apps and the console. Local names such as `ui.localhost` are supported.
+
+Change an app hostname in App settings. The proposed production/staging addresses are shown before saving. Saving confirms Caddy's new routes before storing the change and does not restart containers. A rejected or unconfirmed update retains the previous saved hostname and attempts to restore its routes. Add the new DNS records and Coolify domains before switching; saving does not configure your DNS provider or Coolify.
+
+The SQLite migration preserves existing apps and containers but does not infer a hostname. Apps without one have no generated routes and cannot deploy until a hostname is saved in App settings. Configure `ROUTER_CONSOLE_HOST` before starting the updated backend. There is no legacy domain fallback.

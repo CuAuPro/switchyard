@@ -61,14 +61,14 @@ For host Docker control from the backend container, mount:
 Compose and the backend use `switchyard-net` by default. Set `DOCKER_NETWORK` in root `.env` only to use a different shared network.
 
 ## Routing Behavior
-Generated Caddy routes include:
-- `slot-a-<service>.<domain>`
-- `slot-b-<service>.<domain>`
-- `staging-<service>.<domain>` (non-active slot)
-- `<service>.<domain>` (active slot)
-- `console.<domain>` for UI + API reverse proxy
+The app’s full production hostname determines its routes. For hostname `api.example.com`, generated Caddy routes include:
+- `slot-a-api.example.com`
+- `slot-b-api.example.com`
+- `staging-api.example.com` (non-active slot)
+- `api.example.com` (active slot)
+- `ROUTER_CONSOLE_HOST` for the console UI + API reverse proxy
 
-Compose apps with multiple HTTP services use `<app>--<service>.<domain>` so different apps can reuse service names. Configure a health check and opt in under app settings to enable automatic failover.
+Compose apps with multiple HTTP services use `<hostname-first-label>--<service>.<remaining-domain>` so different apps can reuse service names. Configure a health check and opt in under app settings to enable automatic failover.
 
 ## PNPM Scripts
 - `pnpm run dev` - watch mode

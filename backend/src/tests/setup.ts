@@ -1,6 +1,6 @@
 process.env.JWT_SECRET = 'switchyard-test-secret';
 process.env.DOCKER_NETWORK = 'test-network';
-process.env.ROUTER_DOMAIN = 'localhost';
+process.env.ROUTER_CONSOLE_HOST = 'console.localhost';
 process.env.ROUTER_HTTP_PORT = '8080';
 
 // Runtime tests use synthetic configuration, never the developer's root .env.
@@ -15,13 +15,12 @@ jest.mock('../config/env', () => ({
     caddyTlsKeyFile: '',
     dockerNetwork: 'test-network',
     routerTargetHost: 'http://localhost',
-    routerDomain: 'localhost',
     routerHttpPort: 8080,
     routerBehindProxy: false,
     healthUseContainerTargets: true,
     portRangeStart: 4100,
     portRangeEnd: 4700,
-    consoleSubdomain: 'console',
+    consoleHost: 'console.localhost',
     consoleTargetOrigin: 'http://frontend:80',
     consoleApiTargetOrigin: 'http://backend:4201',
   },
@@ -29,6 +28,7 @@ jest.mock('../config/env', () => ({
 
 jest.mock('../lib/caddyfile', () => ({
   ...jest.requireActual('../lib/caddyfile'),
+  applyHostnameChange: jest.fn(async (_id: string, _host: string, commit: () => void) => commit()),
   regenerateCaddyfile: jest.fn(async () => 'mocked'),
   routingStatus: jest.fn(() => 'ready'),
   applyTrafficChange: jest.fn(async (_: unknown, commit: () => void) => commit()),

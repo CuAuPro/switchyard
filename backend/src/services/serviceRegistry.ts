@@ -1,5 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import YAML from 'yaml';
+import { normalizeHostname, hostnameFamily, endpointHostname } from '../lib/hostnames.js';
 import { validateComposeEnvFile } from '../lib/composeEnv.js';
 
 import { getDatabase } from '../db/database.js';
@@ -23,7 +24,7 @@ import {
   type ServiceChanges,
 } from '../db/services.js';
 import { env as envConfig, type Role } from '../config/env.js';
-import { applyTrafficChange, publicHostSlug, publicRoutes, publicUrl, regenerateCaddyfile, routingStatus } from '../lib/caddyfile.js';
+import { applyHostnameChange, assertHostnameAvailable, serializeRouteMutation, applyTrafficChange, publicRoutes, publicUrl, regenerateCaddyfile, routingStatus } from '../lib/caddyfile.js';
 import {
   type DockerRegistryAuth,
   ensureDockerContainer,
@@ -44,6 +45,7 @@ import { eventBus } from '../utils/eventBus.js';
 
 type ServiceInput = {
   name: string;
+  hostname: string;
   description?: string;
   repositoryUrl?: string;
   healthCheckMode?: 'endpoint' | 'container' | 'disabled';
@@ -95,6 +97,7 @@ type EnvironmentUpdateInput = {
 
 type UpdateServiceInput = {
   serviceId: string;
+  hostname?: string;
   autoFailover?: boolean;
   description?: string;
   repositoryUrl?: string;
@@ -534,7 +537,8 @@ const serializeService = (service: ServiceWithRelations) => {
 
   return {
     id: service.id,
-    name: service.name,
+    name: service.displayName ?? service.name,
+    hostname: service.hostname,
     description: service.description,
     repositoryUrl: service.repositoryUrl,
     healthCheckMode: service.healthCheckMode,
@@ -736,37 +740,46 @@ function composeServices(source: string) {
 }
 
 export function previewService(input: ServiceInput) {
-  const name = sanitizeName(input.name);
-  if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(name) || /^(staging-|slot-a-|slot-b-)/.test(name) || name.includes('--') || name === envConfig.consoleSubdomain) {
-    throw new HttpError(400, 'Choose an app name up to 32 characters. The console name and routing prefixes are reserved.');
+  const displayName = input.name.trim();
+  const name = sanitizeName(displayName).slice(0, 32).replace(/-$/, '');
+  if (displayName.length < 2 || displayName.length > 120 || !name) {
+    throw new HttpError(400, 'Choose an app name of 2–120 characters containing letters or numbers.');
   }
   if (serviceNameExists(name)) throw new HttpError(409, `App '${name}' already exists.`);
-  const slot = normalizeEnvs(input).slotA;
+  let hostname: string;
+  try { hostname = normalizeHostname(input.hostname); hostnameFamily(hostname); }
+  catch (error) { throw new HttpError(400, (error as Error).message); }
+  const { slotA: slot, slotB } = normalizeEnvs(input);
   if (!envConfig.dockerNetwork && input.environments.some(environment =>
     (environment.runtimeKind ?? 'docker') === 'docker' && !environment.publishHostPorts)) {
     throw new HttpError(400, 'Configure DOCKER_NETWORK or enable host port publishing for image slots.');
   }
   if (input.healthCheckMode === 'endpoint' && !input.healthEndpoint) throw new HttpError(400, 'Enter a health check path.');
-  let endpoints = [name];
+  let endpoints = [hostname];
   if (slot.runtimeKind === 'docker-compose') {
     if (!envConfig.dockerNetwork) throw new HttpError(400, 'Configure the shared DOCKER_NETWORK before deploying Compose.');
     composeServices(slot.composeYaml ?? '');
     const { routes, ambiguousServices } = extractComposePublishedRoutes(slot.composeYaml ?? '', name);
     if (ambiguousServices.length || !routes.length) throw new HttpError(400, 'Expose one port per HTTP service in the Compose file.');
-    endpoints = routes.length > 1 ? routes.map((route) => publicHostSlug(name, route.serviceName)) : [name];
-    if (new Set(endpoints).size !== endpoints.length || endpoints.some((endpoint) => endpoint.length > 55)) {
-      throw new HttpError(400, 'Compose route names must be distinct and fit within 55 characters including the app name.');
+    try {
+      endpoints = routes.length > 1 ? routes.map(route => endpointHostname(hostname, route.serviceName)) : [hostname];
+      endpoints.forEach(hostnameFamily);
+    } catch (error) { throw new HttpError(400, (error as Error).message); }
+    if (new Set(endpoints).size !== endpoints.length) {
+      throw new HttpError(400, 'Compose routing names must be distinct.');
     }
   }
-  return { name, routes: endpoints.map((endpoint) => ({
-    live: publicUrl(`${endpoint}.${envConfig.routerDomain}`),
-    preview: publicUrl(`staging-${endpoint}.${envConfig.routerDomain}`),
+  const candidate = { id: '', name, hostname, environments: [slot, slotB].map(item => ({
+    metadata: { composeRoutes: item.runtimeKind === 'docker-compose' ? extractComposePublishedRoutes(item.composeYaml ?? '', name).routes : [] },
   })) };
+  assertHostnameAvailable(candidate);
+  return { name: displayName, hostname, routes: endpoints.map(endpoint => ({ live: publicUrl(endpoint), preview: publicUrl(`staging-${endpoint}`) })) };
 }
 
 export const registerService = async (input: ServiceInput, actor: ActorUser) => {
   requireRole(actor.role, ['admin', 'operator']);
-  const normalizedName = previewService(input).name;
+  previewService(input);
+  const normalizedName = sanitizeName(input.name.trim()).slice(0, 32).replace(/-$/, '');
   if (!normalizedName) {
     throw new HttpError(400, 'Service name is required');
   }
@@ -787,16 +800,21 @@ export const registerService = async (input: ServiceInput, actor: ActorUser) => 
     isActive: false,
   });
 
-  const service = createService({
-    name: normalizedName,
-    description: input.description,
-    repositoryUrl: input.repositoryUrl,
-    healthCheckMode: normalizeHealthCheckMode(input.healthCheckMode, input.healthEndpoint),
-    healthEndpoint: input.healthEndpoint,
-    registryHost: normalizeTextField(input.registryHost),
-    registryUsername: normalizeTextField(input.registryUsername),
-    registryPassword: normalizeTextField(input.registryPassword),
-  }, [slotARecord, slotBRecord]);
+  const service = await serializeRouteMutation(() => {
+    previewService(input); // Recheck ownership under the shared routing lock.
+    return createService({
+      name: normalizedName,
+      displayName: input.name.trim(),
+      hostname: normalizeHostname(input.hostname),
+      description: input.description,
+      repositoryUrl: input.repositoryUrl,
+      healthCheckMode: normalizeHealthCheckMode(input.healthCheckMode, input.healthEndpoint),
+      healthEndpoint: input.healthEndpoint,
+      registryHost: normalizeTextField(input.registryHost),
+      registryUsername: normalizeTextField(input.registryUsername),
+      registryPassword: normalizeTextField(input.registryPassword),
+    }, [slotARecord, slotBRecord]);
+  });
   if (!service) throw new HttpError(409, `Service '${normalizedName}' already exists`);
 
   const hydrated = await reloadServiceOrThrow(service.id);
@@ -806,7 +824,7 @@ export const registerService = async (input: ServiceInput, actor: ActorUser) => 
     serviceId: hydrated.id,
     actor,
     type: 'service.created',
-    message: `Created service ${hydrated.name} with slot-a/slot-b`,
+    message: `Created service ${hydrated.displayName ?? hydrated.name} with slot-a/slot-b`,
   });
   return serializeService(hydrated);
 };
@@ -848,12 +866,17 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
   const environmentUpdates: { id: string; changes: EnvironmentChanges }[] = [];
   if (hasPendingOperation(service.id)) throw new HttpError(409, 'Wait for the current operation to finish.');
   const serviceUpdateData: ServiceChanges = {};
+  if (input.hostname !== undefined) {
+    try { serviceUpdateData.hostname = normalizeHostname(input.hostname); }
+    catch (error) { throw new HttpError(400, (error as Error).message); }
+    if (serviceUpdateData.hostname === service.hostname) delete serviceUpdateData.hostname;
+  }
   if (input.autoFailover !== undefined) serviceUpdateData.autoFailover = input.autoFailover ? 1 : 0;
   if (input.autoFailover && (input.healthCheckMode ?? service.healthCheckMode) === 'disabled') {
     throw new HttpError(400, 'Configure a health check before enabling automatic failover.');
   }
   if (input.healthCheckMode === 'disabled') serviceUpdateData.autoFailover = 0;
-  const serviceMetadataChanges: string[] = [];
+  const serviceMetadataChanges: string[] = serviceUpdateData.hostname ? ['hostname'] : [];
   const envChangeLogs: Array<{
     environmentId: string;
     label: string;
@@ -1020,7 +1043,17 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
   }
 
   if (Object.keys(serviceUpdateData).length || environmentUpdates.length > 0) {
-    updateServiceConfiguration(service.id, serviceUpdateData, environmentUpdates);
+    if (serviceUpdateData.hostname) {
+      const operation = beginOperation(service.id, 'configure', null, 'Updating app hostname');
+      try {
+        const commit = () => updateServiceConfiguration(service.id, serviceUpdateData, environmentUpdates);
+        if (environmentUpdates.length) {
+          const environments = service.environments.map(slot => ({ ...slot, ...environmentUpdates.find(update => update.id === slot.id)?.changes }));
+          await applyHostnameChange(service.id, serviceUpdateData.hostname, commit, environments);
+        } else await applyHostnameChange(service.id, serviceUpdateData.hostname, commit);
+        operation.succeed();
+      } catch (error) { operation.fail((error as Error).message); throw error; }
+    } else updateServiceConfiguration(service.id, serviceUpdateData, environmentUpdates);
   }
 
   if (serviceMetadataChanges.length > 0) {
@@ -1046,7 +1079,7 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
 
   const updated = await reloadServiceOrThrow(service.id);
   eventBus.emitEvent({ type: 'service.updated', payload: { id: updated.id } });
-  void safeRegenerateCaddy(`service config update (${updated.name})`);
+  if (!serviceUpdateData.hostname) void safeRegenerateCaddy(`service config update (${updated.name})`);
   return serializeService(updated);
 };
 
@@ -1080,6 +1113,7 @@ export const deployVersion = async (input: DeploymentInput, actor: ActorUser) =>
   if (!service) throw new HttpError(404, 'App not found.');
   const target = service.environments.find((slot) => slot.label === input.environmentLabel);
   if (!target) throw new HttpError(404, 'Slot not found.');
+  if (!service.hostname) throw new HttpError(400, 'Set the production hostname in App settings before deploying.');
   if (target.isActive) {
     const metadata = parseMetadata(target.metadata);
     const state = metadata.containerName ? await getDockerContainerState(metadata.containerName) : 'unknown';
@@ -1100,10 +1134,13 @@ export const deployVersion = async (input: DeploymentInput, actor: ActorUser) =>
   if (composeSource) {
     composeServices(composeSource);
     const { routes, ambiguousServices } = extractComposePublishedRoutes(composeSource, service.name);
-    const names = routes.map((route) => publicHostSlug(service.name, route.serviceName));
-    if (ambiguousServices.length || !routes.length || new Set(names).size !== names.length ||
-        (routes.length > 1 && names.some((name) => name.length > 55))) {
-      throw new HttpError(400, 'Expose one port per routed service and use distinct, short service names.');
+    let names: string[];
+    try {
+      names = routes.map(route => endpointHostname(service.hostname!, routes.length > 1 ? route.serviceName : undefined));
+      names.forEach(hostnameFamily);
+    } catch (error) { throw new HttpError(400, (error as Error).message); }
+    if (ambiguousServices.length || !routes.length || new Set(names).size !== names.length) {
+      throw new HttpError(400, 'Expose one port per routed service and use distinct service names.');
     }
   }
   const operation = beginOperation(service.id, 'deploy', input.bothSlots ? null : target.label, 'Resolving images');
@@ -1150,13 +1187,17 @@ export const deployVersion = async (input: DeploymentInput, actor: ActorUser) =>
           status: 'deploying', dockerImage: input.dockerImage ?? null, metadata: requested, initiatedById: actor.id,
         });
         operation.step('Starting ' + candidate.label);
-        const record = await buildEnvRecord({
-          serviceName: service.name, label: candidate.label, existing: candidate, usedPorts: gatherUsedPorts(candidate.id),
-          isActive: candidate.isActive, input: { label: candidate.label, runtimeKind, composeYaml, dockerImage: image, appPort: input.appPort },
+        await serializeRouteMutation(async () => {
+          const record = await buildEnvRecord({
+            serviceName: service.name, label: candidate.label, existing: candidate, usedPorts: gatherUsedPorts(candidate.id),
+            isActive: candidate.isActive, input: { label: candidate.label, runtimeKind, composeYaml, dockerImage: image, appPort: input.appPort },
+          });
+          const current = findService(service.id)!;
+          assertHostnameAvailable({ ...current, environments: current.environments.map(slot => slot.id === candidate.id ? { ...slot, ...record } : slot) });
+          touched = true;
+          updateEnvironmentHealth(candidate.id, 'unknown');
+          await provisionDocker(service.name, service, [{ ...candidate, ...record }], version, deploymentId);
         });
-        touched = true;
-        updateEnvironmentHealth(candidate.id, 'unknown');
-        await provisionDocker(service.name, service, [{ ...candidate, ...record }], version, deploymentId);
         operation.step('Verifying ' + candidate.label + ' health');
         const slot = findService(service.id)?.environments.find((item) => item.id === candidate.id);
         if (!slot) throw new Error('The preview slot no longer exists.');

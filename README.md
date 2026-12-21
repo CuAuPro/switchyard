@@ -21,7 +21,7 @@ It combines:
 Each app's overview shows CPU, RAM, network, and disk trends for the last 30 minutes. The backend collects samples every 10 seconds, including when nobody is signed in, and stores them in SQLite. All browser sessions read the same history, which survives backend restarts. Samples older than 30 minutes are automatically removed; backend downtime appears as gaps in the charts.
 
 ## Routing Model
-For a service named `sample-api` and domain `localhost`:
+For an app whose production hostname is `sample-api.localhost`:
 - `sample-api.localhost` -> active slot
 - `slot-a-sample-api.localhost` -> Slot A
 - `slot-b-sample-api.localhost` -> Slot B
@@ -40,7 +40,7 @@ curl -L https://raw.githubusercontent.com/CuAuPro/switchyard/master/caddy/Caddyf
 cp .env.example .env
 ```
 
-2. Set `JWT_SECRET` in `.env`. For production, replace `ROUTER_DOMAIN=localhost` with your deployment's base domain, for example `ROUTER_DOMAIN=apps.example.com`. This gives you `console.apps.example.com` and workload hostnames under `apps.example.com`. See the [complete environment variable reference](docs/environment.md) for optional settings.
+2. Set `JWT_SECRET` and `ROUTER_CONSOLE_HOST` in `.env`, for example `ROUTER_CONSOLE_HOST=console.example.com`. Enter each app's full production hostname in the New app screen; it can belong to any domain. See the [complete environment variable reference](docs/environment.md) for all settings.
 
 3. Use an image built from this version, then start the stack. Switchyard creates and migrates its database on startup.
 ```bash
@@ -48,7 +48,7 @@ docker compose up -d
 ```
 
 4. Open the console.
-- For local testing of the Docker stack, open `https://console.localhost` (trust Caddy’s local CA for localhost TLS). In production, use `console.<ROUTER_DOMAIN>` with your configured scheme and port.
+- For local testing of the Docker stack, open `https://console.localhost` (trust Caddy’s local CA for localhost TLS). In production, use your `ROUTER_CONSOLE_HOST` with your configured scheme and port.
 - Complete the first-run setup screen to create the initial admin account.
 
 ## Upgrading from an older installation
@@ -87,7 +87,7 @@ Open `http://localhost:4200`. The backend applies SQLite migrations when it star
 
 ## Behind Coolify or another HTTPS proxy
 
-For deployment through Coolify's UI, paste the complete [`docker-compose.coolify.yml`](docker-compose.coolify.yml) and set `JWT_SECRET` and `ROUTER_DOMAIN` under Environment Variables. Assign the public domains to its Caddy service on internal port `80`; no host port or Compose overrides are needed.
+For deployment through Coolify's UI, paste the complete [`docker-compose.coolify.yml`](docker-compose.coolify.yml) and set `JWT_SECRET` and `ROUTER_CONSOLE_HOST` under Environment Variables. Assign the public domains to its Caddy service on internal port `80`; no host port or Compose overrides are needed.
 
 For a stack running separately from Coolify, set `ROUTER_BEHIND_PROXY=true` and an explicit `ROUTER_HTTP_PORT` such as `8910`, then run with `docker-compose.proxy.yml` after the base Compose file. This replaces host HTTPS with an HTTP upstream while public links remain HTTPS. Forward console, app, and staging hostnames to Switchyard's Caddy. See the [Coolify deployment guide](docs/coolify.md) for deployment through its UI.
 

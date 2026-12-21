@@ -1,6 +1,6 @@
 # Switchyard Initialization Guide
 
-Copy `.env.example` to `.env` and set `JWT_SECRET`. Set `ROUTER_DOMAIN` to your base domain for a production deployment.
+Copy `.env.example` to `.env` and set `JWT_SECRET`. Set `ROUTER_CONSOLE_HOST` to the complete console hostname. Enter each app’s full production hostname in the New app screen.
 
 ## Run the bundled stack
 

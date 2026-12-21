@@ -53,10 +53,13 @@
     <input
       name="name"
       [(ngModel)]="draft.name"
-      placeholder="orders-api"
+      placeholder="Frontend of App"
       required
-      maxlength="32"
+      maxlength="120"
   /></label>
+  <label>Production hostname
+    <input name="hostname" [(ngModel)]="draft.hostname" placeholder="ui.otk.example.com" required maxlength="253" autocomplete="off" />
+  </label>
   @if (draft.runtime === 'docker') {
   <div class="fields">
     <label

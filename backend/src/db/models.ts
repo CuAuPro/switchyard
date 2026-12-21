@@ -17,6 +17,9 @@ export type User = {
 export type Service = {
   id: string;
   name: string;
+  hostname: string | null;
+  // Human-readable label returned as name by the API; name above stays a stable runtime identifier.
+  displayName: string | null;
   description: string | null;
   repositoryUrl: string | null;
   registryHost: string | null;

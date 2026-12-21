@@ -51,6 +51,7 @@ describe('slot runtime actions', () => {
     service.set({
       id: 'orders',
       name: 'Orders',
+      hostname: 'orders.localhost',
       environments: [slot],
       routingStatus: 'ready',
       routes: [],

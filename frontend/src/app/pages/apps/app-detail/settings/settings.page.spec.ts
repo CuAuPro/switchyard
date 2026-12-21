@@ -46,6 +46,7 @@ describe('slot host port settings', () => {
     service.set({
       id: 'orders',
       name: 'Orders',
+      hostname: 'orders.localhost',
       environments: [slot('slot-a'), slot('slot-b', true)],
       autoFailover: false,
       healthFreshnessMs: 60000,
@@ -63,6 +64,27 @@ describe('slot host port settings', () => {
       ],
     }).compileComponents();
   });
+  it('previews and saves an independent hostname while containers are running', async () => {
+    const fixture = TestBed.createComponent(AppSettingsPageComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const page = fixture.componentInstance;
+    expect(page.settings.hostname).toBe('orders.localhost');
+    page.settings.hostname = 'ui.other-project.net';
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('staging-ui.other-project.net');
+    api.request.and.resolveTo({ ...service()!, hostname: 'ui.other-project.net' });
+    await page.saveSettings();
+    expect(api.request).toHaveBeenCalledOnceWith('/services/orders', 'PATCH', jasmine.objectContaining({ hostname: 'ui.other-project.net' }));
+    expect(service()?.hostname).toBe('ui.other-project.net');
+  });
+  it('shows that existing apps without a hostname need configuration', async () => {
+    service.set({ ...service()!, hostname: null });
+    const fixture = TestBed.createComponent(AppSettingsPageComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Set a production hostname');
+  });
+
   it('defaults to private access and saves a changed flag without recreating the container', async () => {
     const fixture = TestBed.createComponent(AppSettingsPageComponent);
     fixture.detectChanges();

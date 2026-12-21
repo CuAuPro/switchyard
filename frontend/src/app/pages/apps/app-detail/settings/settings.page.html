@@ -1,5 +1,6 @@
 @if (service(); as app) {
 <div class="section-head"><h2>App settings</h2></div>
+@if (!app.hostname) { <p class="notice warning">Set a production hostname to enable routing for this app.</p> }
 @if (canOperate()) {
 <div class="settings-grid">
   <form
@@ -10,6 +11,13 @@
   >
     <section class="settings-section">
       <h3 id="general-settings-title">General</h3>
+      <label>Production hostname
+        <input name="hostname" [(ngModel)]="settings.hostname" placeholder="ui.otk.example.com" required maxlength="253" autocomplete="off" />
+      </label>
+      @for (route of hostnamePreview; track route.production) {
+        <p class="subdued">Production: {{ route.production }} · Staging: {{ route.staging }}</p>
+      }
+
       <label
         >Description
         <textarea

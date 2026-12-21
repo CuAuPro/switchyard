@@ -61,6 +61,7 @@ export interface Deployment {
 export interface Service {
   id: string;
   name: string;
+  hostname: string | null;
   description?: string | null;
   repositoryUrl?: string | null;
   healthCheckMode?: HealthCheckMode | null;

@@ -27,6 +27,7 @@ export class AppSettingsPageComponent {
   readonly slotLabel = slotLabel;
   readonly deleteApp = this.app.deleteApp.bind(this.app);
   settings = {
+    hostname: '',
     description: '',
     healthMode: 'container' as HealthCheckMode,
     healthPath: '',
@@ -68,6 +69,7 @@ export class AppSettingsPageComponent {
   }
   private populateSettings(app: Service) {
     this.settings = {
+      hostname: app.hostname ?? '',
       description: app.description ?? '',
       healthMode: app.healthCheckMode ?? 'container',
       healthPath: app.healthEndpoint ?? '',
@@ -81,6 +83,7 @@ export class AppSettingsPageComponent {
   async saveSettings(clearRegistry = false) {
     await this.app.actions.run(async () => {
       const saved = await this.api.request<Service>(this.app.path(), 'PATCH', {
+        hostname: this.settings.hostname,
         description: this.settings.description,
         healthCheckMode: this.healthMode,
         healthEndpoint:
@@ -99,6 +102,22 @@ export class AppSettingsPageComponent {
       this.populateSettings(saved);
       this.app.actions.feedback.set('Settings saved.');
     });
+  }
+
+  get hostnamePreview() {
+    const hostname = this.settings.hostname.trim().toLowerCase().replace(/\.$/, '');
+    if (!hostname) return [];
+    const [first, ...rest] = hostname.split('.');
+    const hosts = new Set<string>();
+    for (const slot of this.service()?.environments ?? []) {
+      const routes = slot.composeRoutes ?? [];
+      if (routes.length > 1) for (const route of routes) {
+        const endpoint = route.serviceName.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+        hosts.add([`${first}--${endpoint}`, ...rest].join('.'));
+      } else hosts.add(hostname);
+    }
+    if (!hosts.size) hosts.add(hostname);
+    return [...hosts].map(production => ({ production, staging: `staging-${production}` }));
   }
 
   settingsSlot() {

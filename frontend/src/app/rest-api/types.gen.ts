@@ -60,6 +60,7 @@ export type ServiceActivity = {
 export type Service = {
     id: string;
     name: string;
+    hostname: string | null;
     description?: string | null;
     repositoryUrl?: string | null;
     healthCheckMode?: 'endpoint' | 'container' | 'disabled';
@@ -151,6 +152,7 @@ export type SystemStats = {
  */
 export type CreateServiceRequest = {
     name: string;
+    hostname: string;
     description?: string;
     repositoryUrl?: string;
     healthCheckMode?: 'endpoint' | 'container' | 'disabled';
@@ -176,6 +178,7 @@ export type CreateServiceRequest = {
  * Partial update for existing service metadata or environment configuration.
  */
 export type UpdateServiceRequest = {
+    hostname?: string;
     autoFailover?: boolean;
     description?: string;
     repositoryUrl?: string;

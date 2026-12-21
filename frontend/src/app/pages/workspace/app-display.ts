@@ -26,6 +26,7 @@ export function operationLabel(kind: string) {
     (
       {
         deploy: 'Deploy',
+        configure: 'Update app settings',
         promote: 'Switch traffic',
         start: 'Start slot',
         stop: 'Stop slot',

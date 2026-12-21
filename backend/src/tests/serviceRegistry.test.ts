@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { closeDatabase, initializeDatabase } from '../db/database.js';
 import { createFirstAdmin } from '../db/users.js';
-import { applyTrafficChange, routingStatus, buildCaddyfileContents } from '../lib/caddyfile.js';
+import { applyHostnameChange, applyTrafficChange, routingStatus, buildCaddyfileContents } from '../lib/caddyfile.js';
 import { ensureDockerContainer, ensureDockerComposeProject, resolveReleaseImage, getDockerContainerState, stopDockerContainer, removeDockerContainer, stopDockerComposeProject, removeDockerComposeProject } from '../lib/docker.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import {
@@ -10,7 +10,7 @@ import {
 } from '../services/serviceRegistry.js';
 
 const workload = {
-  name: 'orders',
+  name: 'orders', hostname: 'orders.localhost',
   registryUsername: 'registry-user',
   registryPassword: 'registry-secret',
   environments: ['slot-a', 'slot-b'].map((label) => ({
@@ -42,23 +42,55 @@ describe('release workflow', () => {
   });
   afterEach(closeDatabase);
 
-  it('rejects unauthorized users when registering and reserves routing prefixes', async () => {
+  it('rejects unauthorized users and invalid app names', async () => {
     await expect(registerService(workload, { id: 'viewer', role: 'viewer' })).rejects.toBeInstanceOf(HttpError);
-    expect(() => previewService({ ...workload, name: 'staging-orders' })).toThrow('reserved');
+    expect(() => previewService({ ...workload, name: 'x'.repeat(121) })).toThrow('Choose an app name');
+  });
+
+  it('preserves a readable app name independently of its hostname and Docker identifier', async () => {
+    const actor = createFirstAdmin({ email: 'admin@example.test', name: 'Admin', passwordHash: 'unused' })!;
+    const app = await registerService({ ...workload, name: 'Frontend of App', hostname: 'ui.domain' }, actor);
+    expect(app.name).toBe('Frontend of App');
+    expect(app.hostname).toBe('ui.domain');
+    expect(app.environments[0].containerName).toContain('frontend-of-app');
+    expect(previewService({ ...workload, name: 'Backend of App', hostname: 'api.domain' }).name).toBe('Backend of App');
+  });
+
+  it('requires valid, independent hostnames and rejects console/derived-route conflicts', async () => {
+    const actor = createFirstAdmin({ email: 'admin@example.test', name: 'Admin', passwordHash: 'unused' })!;
+    await registerService({ ...workload, hostname: 'ui.otk.example.com' }, actor);
+    expect(() => previewService({ ...workload, name: 'other', hostname: 'staging-ui.otk.example.com' })).toThrow('already used');
+    expect(() => previewService({ ...workload, name: 'other', hostname: 'console.localhost' })).toThrow('already used');
+    expect(() => previewService({ ...workload, name: 'other', hostname: 'https://other.example.com' })).toThrow('valid hostname');
+    const other = await registerService({ ...workload, name: 'other', hostname: 'api.other-project.net' }, actor);
+    expect(other.hostname).toBe('api.other-project.net');
+  });
+
+  it('saves a confirmed hostname change without recreating containers and retains the old value on rejection', async () => {
+    const actor = createFirstAdmin({ email: 'admin@example.test', name: 'Admin', passwordHash: 'unused' })!;
+    const app = await registerService(workload, actor);
+    jest.mocked(ensureDockerContainer).mockClear();
+    const changed = await updateServiceConfig({ serviceId: app.id, hostname: 'API.Other-Project.Net' }, actor);
+    expect(changed.hostname).toBe('api.other-project.net');
+    expect(applyHostnameChange).toHaveBeenCalledWith(app.id, 'api.other-project.net', expect.any(Function));
+    expect(ensureDockerContainer).not.toHaveBeenCalled();
+    jest.mocked(applyHostnameChange).mockRejectedValueOnce(new Error('Caddy rejected the configuration.'));
+    await expect(updateServiceConfig({ serviceId: app.id, hostname: 'new.example.com' }, actor)).rejects.toThrow('Caddy rejected');
+    expect((await getServiceDetails(app.id)).hostname).toBe('api.other-project.net');
   });
 
   it('accepts repository Compose .env references with slot variables', async () => {
     const actor = createFirstAdmin({ email: 'admin@example.test', name: 'Admin', passwordHash: 'unused' })!;
     const composeYaml = 'services:\n  app:\n    image: example/app:1\n    expose: [8080]\n    env_file: .env\n';
-    const app = await registerService({ name: 'compose-env', environments: ['slot-a', 'slot-b'].map(label => ({ label, runtimeKind: 'docker-compose', composeYaml, envVars: { APP_TOKEN: 'synthetic-secret' } })) }, actor);
+    const app = await registerService({ name: 'compose-env', hostname: 'compose-env.localhost', environments: ['slot-a', 'slot-b'].map(label => ({ label, runtimeKind: 'docker-compose', composeYaml, envVars: { APP_TOKEN: 'synthetic-secret' } })) }, actor);
     expect(app.name).toBe('compose-env');
-    expect(() => previewService({ name: 'bad-env', environments: ['slot-a', 'slot-b'].map(label => ({ label, runtimeKind: 'docker-compose', composeYaml: composeYaml.replace('env_file: .env', 'env_file: /host/secrets') })) })).toThrow('only env_file: .env');
+    expect(() => previewService({ name: 'bad-env', hostname: 'bad-env.localhost', environments: ['slot-a', 'slot-b'].map(label => ({ label, runtimeKind: 'docker-compose', composeYaml: composeYaml.replace('env_file: .env', 'env_file: /host/secrets') })) })).toThrow('only env_file: .env');
   });
 
   it.each(['docker', 'docker-compose'] as const)('deploys to stopped production for %s while preserving its route and the other slot', async (runtimeKind) => {
     const actor = createFirstAdmin({ email: 'admin@example.test', name: 'Admin', passwordHash: 'unused' })!;
     const composeYaml = 'services:\n  app:\n    image: ghcr.io/app:v1\n    expose: [4000]\n';
-    const config = runtimeKind === 'docker' ? workload : { name: 'compose-prod', environments: ['slot-a', 'slot-b'].map(label => ({ label, runtimeKind, composeYaml })) };
+    const config = runtimeKind === 'docker' ? workload : { name: 'compose-prod', hostname: 'compose-prod.localhost', environments: ['slot-a', 'slot-b'].map(label => ({ label, runtimeKind, composeYaml })) };
     const app = await registerService(config, actor);
     const release = runtimeKind === 'docker' ? { dockerImage: 'ghcr.io/app:v1' } : { composeYaml };
     await deployVersion({ serviceId: app.id, environmentLabel: 'slot-a', bothSlots: true, ...release }, actor);
@@ -162,7 +194,7 @@ describe('release workflow', () => {
     const actor = createFirstAdmin({ email: 'admin@example.test', name: 'Admin', passwordHash: 'unused' })!;
     const composeYaml = 'services:\n  web:\n    image: ghcr.io/app:v2\n    expose: [4000]\n    environment:\n      KEY: compose-secret\n';
     const draft = await registerService({
-      name: 'compose-app',
+      name: 'compose-app', hostname: 'compose-app.localhost',
       environments: ['slot-a', 'slot-b'].map((label) => ({ label, runtimeKind: 'docker-compose', composeYaml })),
     }, actor);
     expect(getSlotReleaseSource(draft.id, 'slot-a', actor).composeYaml).toBe(composeYaml);
@@ -254,7 +286,7 @@ describe('release workflow', () => {
         runtimeKind === 'docker'
           ? workload
           : {
-              name: 'compose-lifecycle',
+              name: 'compose-lifecycle', hostname: 'compose-lifecycle.localhost',
               environments: ['slot-a', 'slot-b'].map((label) => ({
                 label,
                 runtimeKind,
@@ -394,7 +426,7 @@ describe('release workflow', () => {
   it('exposes only the Compose healthcheck detection flag for UI settings', async () => {
     const actor = createFirstAdmin({ email: 'admin@example.test', name: 'Admin', passwordHash: 'unused' })!;
     const composeYaml = 'services:\n  app:\n    image: example/app:1\n    expose: [8080]\n    healthcheck:\n      test: [CMD, check]\n';
-    const app = await registerService({ name: 'compose-health', healthCheckMode: 'disabled', environments: ['slot-a', 'slot-b'].map(label => ({ label, runtimeKind: 'docker-compose', composeYaml })) }, actor);
+    const app = await registerService({ name: 'compose-health', hostname: 'compose-health.localhost', healthCheckMode: 'disabled', environments: ['slot-a', 'slot-b'].map(label => ({ label, runtimeKind: 'docker-compose', composeYaml })) }, actor);
     expect(app.composeHasHealthcheck).toBe(true);
     expect(app.healthCheckMode).toBe('disabled');
     expect(JSON.stringify(app)).not.toContain('test: [CMD, check]');

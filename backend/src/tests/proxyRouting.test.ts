@@ -1,6 +1,6 @@
 describe('routing behind an HTTPS reverse proxy', () => {
   const service = {
-    id: 'app', name: 'app', activeTrafficId: 'a',
+    id: 'app', name: 'app', hostname: 'app.example.com', activeTrafficId: 'a',
     environments: [
       { id: 'a', label: 'slot-a', revision: 'v1', targetUrl: 'http://slot-a:8080', metadata: { containerName: 'slot-a', appPort: 8080 } },
       { id: 'b', label: 'slot-b', revision: 'v2', targetUrl: 'http://slot-b:8080', metadata: { containerName: 'slot-b', appPort: 8080 } },
@@ -9,7 +9,7 @@ describe('routing behind an HTTPS reverse proxy', () => {
   async function router(settings: Record<string, unknown> = {}) {
     jest.resetModules();
     const { env } = jest.requireMock('../config/env');
-    Object.assign(env, { routerDomain: 'example.com', routerBehindProxy: true, routerHttpPort: 8910 }, settings);
+    Object.assign(env, { consoleHost: 'console.example.com', routerBehindProxy: true, routerHttpPort: 8910 }, settings);
     jest.doMock('../db/services', () => ({ listServicesWithEnvironments: () => [service] }));
     return jest.requireActual('../lib/caddyfile');
   }

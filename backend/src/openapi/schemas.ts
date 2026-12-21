@@ -110,6 +110,7 @@ export const ServiceSchema = registry.register(
     .object({
       id: z.string(),
       name: z.string(),
+      hostname: z.string().nullable(),
       description: z.string().nullable().optional(),
       repositoryUrl: z.string().nullable().optional(),
       healthCheckMode: z.enum(['endpoint', 'container', 'disabled']).optional(),

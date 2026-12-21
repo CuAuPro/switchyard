@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { endpointHostname, hostnameFamily, prefixedHostname } from './hostnames.js';
+import { HttpError } from '../middleware/errorHandler.js';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { env } from '../config/env.js';
@@ -7,8 +9,6 @@ import { parseEnvironmentMetadata } from './environmentMetadata.js';
 import type { JsonValue, ServiceWithEnvironments } from '../db/models.js';
 import { listServicesWithEnvironments } from '../db/services.js';
 
-const sanitizeHost = (name: string) => name.toLowerCase().replace(/[^a-z0-9-]/g, '-');
-const ensureDomain = (value: string) => value.replace(/^\./, '') || 'localhost';
 const SLOT_A_LABEL = 'slot-a';
 const SLOT_B_LABEL = 'slot-b';
 const hasCustomTls = !env.routerBehindProxy && Boolean(env.caddyTlsCertFile && env.caddyTlsKeyFile);
@@ -70,9 +70,6 @@ ${useHttps ? (env.routerHttpPort ? '' : '  auto_https disable_redirects\n') : ' 
 type Slot = ServiceWithEnvironments['environments'][number];
 export type PublicRoute = { name: string; kind: 'live' | 'preview' | 'slot'; slot: string; host: string; url: string };
 
-export const publicHostSlug = (app: string, endpoint?: string) =>
-  endpoint ? `${sanitizeHost(app)}--${sanitizeHost(endpoint)}` : sanitizeHost(app);
-
 export const publicUrl = (host: string) => {
   const publicHttps = env.routerBehindProxy || useHttps;
   const scheme = publicHttps ? 'https' : 'http';
@@ -80,47 +77,77 @@ export const publicUrl = (host: string) => {
   return `${scheme}://${host}${port && port !== (publicHttps ? 443 : 80) ? `:${port}` : ''}`;
 };
 
-function slotRoutes(appName: string, slot: Slot, kind: PublicRoute['kind']) {
+function slotRoutes(appName: string, hostname: string, slot: Slot, kind: PublicRoute['kind']) {
   const meta = parseEnvironmentMetadata(slot.metadata);
   const routes = meta.composeRoutes ?? [];
   const endpoints = routes.length
     ? routes.map((route) => ({ name: route.serviceName, target: `http://${route.alias}:${route.port}` }))
     : [{ name: appName, target: resolveProxyTarget(slot) }];
   return endpoints.map(({ name, target }) => {
-    const slug = publicHostSlug(appName, endpoints.length > 1 ? name : undefined);
+    const hostBase = endpointHostname(hostname, endpoints.length > 1 ? name : undefined);
     const prefix = kind === 'preview' ? 'staging-' : kind === 'slot' ? `${slot.label}-` : '';
-    const host = `${prefix}${slug}.${ensureDomain(env.routerDomain)}`;
+    const host = prefixedHostname(hostBase, prefix);
     const route: PublicRoute = { name, kind, slot: slot.label, host, url: publicUrl(host) };
     return { route, target, slot };
   });
 }
 
 function applicationRoutes(service: ServiceWithEnvironments, activeId = service.activeTrafficId) {
+  if (!service.hostname) return [];
   const live = service.environments.find((slot) => slot.id === activeId);
   const preview = service.environments.find((slot) => slot.id !== activeId && slot.revision)
     ?? service.environments.find((slot) => slot.id !== activeId);
   return [
-    ...(live ? slotRoutes(service.name, live, 'live') : []),
-    ...(preview ? slotRoutes(service.name, preview, 'preview') : []),
-    ...service.environments.flatMap((slot) => slotRoutes(service.name, slot, 'slot')),
+    ...(live ? slotRoutes(service.name, service.hostname, live, 'live') : []),
+    ...(preview ? slotRoutes(service.name, service.hostname, preview, 'preview') : []),
+    ...service.environments.flatMap((slot) => slotRoutes(service.name, service.hostname!, slot, 'slot')),
   ];
 }
 
 export const publicRoutes = (service: ServiceWithEnvironments) =>
   applicationRoutes(service).map(({ route }) => route);
 
-type RouteOverride = { serviceId: string; environmentId?: string };
+type RoutingService = Pick<ServiceWithEnvironments, 'id' | 'name' | 'hostname'> & { environments: Array<{ metadata: JsonValue }> };
+
+export function assertRoutingHostnames(services: RoutingService[]) {
+  const owners = new Map<string, string>([[env.consoleHost, 'the console']]);
+  for (const service of services) {
+    if (!service.hostname) continue;
+    const hosts = new Set<string>();
+    try {
+      hostnameFamily(service.hostname).forEach(host => hosts.add(host));
+      for (const slot of service.environments) {
+        const endpoints = parseEnvironmentMetadata(slot.metadata).composeRoutes ?? [];
+        if (endpoints.length > 1) {
+          const slotHosts = endpoints.map(endpoint => endpointHostname(service.hostname!, endpoint.serviceName));
+          if (new Set(slotHosts).size !== slotHosts.length) throw new Error('Compose services must have distinct routing names.');
+          slotHosts.flatMap(hostnameFamily).forEach(host => hosts.add(host));
+        }
+      }
+    } catch (error) { throw new HttpError(400, (error as Error).message); }
+    for (const host of hosts) {
+      if (owners.has(host)) throw new HttpError(409, `Hostname ${host} is already used by ${owners.get(host)}.`);
+      owners.set(host, service.name);
+    }
+  }
+}
+
+export function assertHostnameAvailable(candidate: RoutingService) {
+  assertRoutingHostnames([...listServicesWithEnvironments().filter(service => service.id !== candidate.id), candidate]);
+}
+
+type RouteOverride = { serviceId: string; environmentId?: string; hostname?: string; environments?: ServiceWithEnvironments['environments'] };
 export const buildCaddyfileContents = async (override?: RouteOverride) => {
-  const services = listServicesWithEnvironments();
-  const routerDomain = ensureDomain(env.routerDomain);
-  const consoleSubdomain = env.consoleSubdomain ? sanitizeHost(env.consoleSubdomain) : '';
+  const services = listServicesWithEnvironments().map(service =>
+    override?.hostname && override.serviceId === service.id ? { ...service, hostname: override.hostname, environments: override.environments ?? service.environments } : service);
+  assertRoutingHostnames(services);
   const consoleTarget = env.consoleTargetOrigin;
-  const blocks = services.filter((service) => override?.serviceId !== service.id || override.environmentId).flatMap((service) => applicationRoutes(
-    service, override?.serviceId === service.id ? override.environmentId : service.activeTrafficId,
+  const blocks = services.filter((service) => override?.hostname || override?.serviceId !== service.id || override.environmentId).flatMap((service) => applicationRoutes(
+    service, override?.serviceId === service.id && !override.hostname ? override.environmentId : service.activeTrafficId,
   ).map(({ route, target, slot }) => buildHostBlock(route.host, slot, target)));
 
-  if (consoleSubdomain && consoleTarget) {
-    const consoleHost = `${consoleSubdomain}.${routerDomain}`;
+  if (consoleTarget) {
+    const consoleHost = env.consoleHost;
     const consoleApiTarget = env.dockerNetwork ? env.consoleApiTargetOrigin : `${env.routerTargetHost}:4201`;
     const consoleHttpBlock = `{
   encode gzip
@@ -168,7 +195,7 @@ let queued: Promise<unknown> = Promise.resolve();
 let state: 'checking' | 'ready' | 'unavailable' | 'uncertain' = 'checking';
 export const routingStatus = () => state;
 
-function enqueue<T>(action: () => Promise<T>) {
+function enqueue<T>(action: () => Promise<T> | T) {
   const result = queued.then(action);
   queued = result.catch(() => undefined);
   return result;
@@ -216,7 +243,8 @@ export const regenerateCaddyfile = () => enqueue(async () => {
   }
 });
 
-export const applyTrafficChange = (override: RouteOverride, commit: () => void) => enqueue(async () => {
+const applyRouteChange = (override: RouteOverride, commit: () => void, validate?: () => void) => enqueue(async () => {
+  validate?.();
   try {
     if (state === 'uncertain') await pushConfig();
     await pushConfig(override);
@@ -231,6 +259,13 @@ export const applyTrafficChange = (override: RouteOverride, commit: () => void) 
     throw error;
   }
 });
+
+export const serializeRouteMutation = enqueue;
+export const applyTrafficChange = (override: RouteOverride, commit: () => void) => applyRouteChange(override, commit);
+export const applyHostnameChange = (serviceId: string, hostname: string, commit: () => void, environments?: ServiceWithEnvironments['environments']) =>
+  applyRouteChange({ serviceId, hostname, environments }, commit, () => {
+    assertRoutingHostnames(listServicesWithEnvironments().map(service => service.id === serviceId ? { ...service, hostname, environments: environments ?? service.environments } : service));
+  });
 
 export async function synchronizeCaddyOnStartup() {
   if (!env.caddyAdminUrl) return;

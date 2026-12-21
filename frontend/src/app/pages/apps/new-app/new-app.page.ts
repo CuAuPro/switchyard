@@ -33,6 +33,7 @@ export class NewAppPageComponent {
   composeLoading = false;
   draft = {
     name: '',
+    hostname: '',
     description: '',
     runtime: 'docker' as RuntimeKind,
     image: '',
@@ -67,6 +68,7 @@ export class NewAppPageComponent {
         : { composeYaml: app.yaml };
     return {
       name: app.name,
+      hostname: app.hostname,
       description: app.description,
       healthCheckMode: this.healthMode,
       healthEndpoint:

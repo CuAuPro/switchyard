@@ -4,7 +4,7 @@ import { eventBus } from '../utils/eventBus.js';
 import { getDatabase } from './database.js';
 
 type Status = 'pending' | 'succeeded' | 'failed' | 'interrupted';
-type Kind = 'deploy' | 'promote' | 'start' | 'stop' | 'remove' | 'delete';
+type Kind = 'configure' | 'deploy' | 'promote' | 'start' | 'stop' | 'remove' | 'delete';
 
 export interface Operation {
   id: string;

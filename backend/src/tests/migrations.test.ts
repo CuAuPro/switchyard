@@ -35,6 +35,16 @@ describe('SQLite migrations', () => {
     expect(db.prepare('SELECT id FROM "User"').get()).toEqual({ id: '1' });
   });
 
+  it('adds app hostnames without deleting existing app records', () => {
+    migrateDatabase(db, directory);
+    db.prepare(`INSERT INTO "Service" (id, name, updatedAt) VALUES ('old', 'existing', '')`).run();
+    writeFileSync(join(directory, '002_app_hostname.sql'), readFileSync(resolve('migrations', '002_app_hostname.sql')));
+    migrateDatabase(db, directory);
+    writeFileSync(join(directory, '003_app_display_name.sql'), readFileSync(resolve('migrations', '003_app_display_name.sql')));
+    migrateDatabase(db, directory);
+    expect(db.prepare('SELECT id, name, hostname, displayName FROM "Service"').get()).toEqual({ id: 'old', name: 'existing', hostname: null, displayName: 'existing' });
+  });
+
   it('rolls back a broken migration and applies the corrected file on retry', () => {
     const second = join(directory, '002_add_table.sql');
     writeFileSync(second, 'CREATE TABLE example (id INTEGER); INVALID SQL;');

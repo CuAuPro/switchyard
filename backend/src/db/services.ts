@@ -17,8 +17,8 @@ type EnvironmentRow = Omit<ServiceEnvironment, 'isActive' | 'metadata'> & {
 type DeploymentRow = Omit<Deployment, 'metadata'> & { metadata: string | null };
 type ActivityRow = Omit<ActivityEvent, 'metadata'> & { metadata: string | null; environmentLabel: string | null };
 
-type NewService = Pick<Service, 'name' | 'healthCheckMode'> &
-  Partial<Pick<Service, 'description' | 'repositoryUrl' | 'healthEndpoint' | 'registryHost' | 'registryUsername' | 'registryPassword'>>;
+type NewService = Pick<Service, 'name' | 'hostname' | 'healthCheckMode'> &
+  Partial<Pick<Service, 'displayName' | 'description' | 'repositoryUrl' | 'healthEndpoint' | 'registryHost' | 'registryUsername' | 'registryPassword'>>;
 type NewEnvironment = Pick<ServiceEnvironment, 'label' | 'targetUrl' | 'dockerImage' | 'isActive' | 'metadata'>;
 export type ServiceChanges = Partial<Omit<NewService, 'name'> & Pick<Service, 'autoFailover'>>;
 export type EnvironmentChanges = Partial<Pick<ServiceEnvironment, 'metadata' | 'targetUrl' | 'dockerImage' | 'revision' | 'releaseId'>>;
@@ -98,15 +98,17 @@ export function createService(input: NewService, environments: NewEnvironment[])
     const slots = environments.map((environment) => ({ ...environment, id: randomUUID() }));
     db.prepare(`
       INSERT INTO "Service" (
-        id, name, description, repositoryUrl, healthCheckMode, healthEndpoint,
+        id, name, hostname, displayName, description, repositoryUrl, healthCheckMode, healthEndpoint,
         registryHost, registryUsername, registryPassword, activeTrafficId, updatedAt
       ) VALUES (
-        @id, @name, @description, @repositoryUrl, @healthCheckMode, @healthEndpoint,
+        @id, @name, @hostname, @displayName, @description, @repositoryUrl, @healthCheckMode, @healthEndpoint,
         @registryHost, @registryUsername, @registryPassword, @activeTrafficId, @updatedAt
       )
     `).run({
       id,
       name: input.name,
+      hostname: input.hostname,
+      displayName: input.displayName ?? input.name,
       description: input.description ?? null,
       repositoryUrl: input.repositoryUrl ?? null,
       healthCheckMode: input.healthCheckMode,
@@ -160,7 +162,7 @@ export function updateServiceConfiguration(
   const db = getDatabase();
   db.transaction(() => {
     const columns = [
-      'description', 'repositoryUrl', 'healthEndpoint', 'healthCheckMode',
+      'hostname', 'description', 'repositoryUrl', 'healthEndpoint', 'healthCheckMode',
       'registryHost', 'registryUsername', 'registryPassword', 'autoFailover',
     ] as const;
     const updatedColumns = columns.filter((column) => changes[column] !== undefined);

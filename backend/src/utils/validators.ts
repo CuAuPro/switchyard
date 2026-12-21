@@ -1,18 +1,8 @@
+import { normalizeHostname, hostnameFamily } from '../lib/hostnames.js';
 import { z } from 'zod';
 import YAML from 'yaml';
 
 import { registry } from '../openapi/registry.js';
-
-const normalizeServiceName = (value: string) =>
-  value
-    .trim()
-    .toLowerCase()
-    .replace(/Ä‘/g, 'd')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
 
 const extractComposeServicePorts = (serviceConfig: Record<string, unknown>) => {
   const detectedPorts = new Set<number>();
@@ -156,11 +146,17 @@ const environmentConfigSchema = z
       }
     }
   });
+const hostnameField = z.string().transform((value, ctx) => {
+  try { const hostname = normalizeHostname(value); hostnameFamily(hostname); return hostname; }
+  catch (error) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: (error as Error).message }); return z.NEVER; }
+});
+
 export const createServiceSchema = registry.register(
   'CreateServiceRequest',
   z
     .object({
-      name: z.string().transform(normalizeServiceName).pipe(z.string().min(2)),
+      name: z.string().trim().min(2).max(120),
+      hostname: hostnameField,
       description: z.string().optional(),
       repositoryUrl: z.string().url().optional(),
       healthCheckMode: healthCheckModeField.optional(),
@@ -202,6 +198,7 @@ export const createServiceSchema = registry.register(
       description: 'Payload for registering a new service with slot-a/slot-b environments.',
       example: {
         name: 'billing-api',
+        hostname: 'api.billing.example.com',
         description: 'Handles invoices',
         healthCheckMode: 'container',
         environments: [
@@ -226,6 +223,7 @@ export const updateServiceSchema = registry.register(
   'UpdateServiceRequest',
   z
     .object({
+      hostname: hostnameField.optional(),
       autoFailover: z.boolean().optional(),
       description: z.string().optional(),
       repositoryUrl: z.string().url().optional(),
