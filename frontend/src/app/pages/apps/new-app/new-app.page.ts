@@ -9,12 +9,14 @@ import {
 import { ApiService } from '../../../core/services/api.service';
 import { ReleaseDraftsService } from '../../../core/services/release-drafts.service';
 import { parseVariables } from '../../workspace/environment-variables';
+import { ConfigurationFileInputComponent } from '../../workspace/configuration-file-input.component';
+import { hasComposeHealthcheck } from '../../workspace/compose-health';
 import { WorkspaceActions } from '../../workspace/workspace-actions.service';
 type Review = { name: string; routes: { live: string; preview: string }[] };
 
 @Component({
   selector: 'app-new-app',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, ConfigurationFileInputComponent],
   templateUrl: './new-app.page.html',
   styleUrl: './new-app.page.scss',
 })
@@ -27,6 +29,8 @@ export class NewAppPageComponent {
   readonly busy = this.actions.busy;
   readonly review = signal<Review | null>(null);
   private draftId?: string;
+  variablesLoading = false;
+  composeLoading = false;
   draft = {
     name: '',
     description: '',
@@ -40,7 +44,21 @@ export class NewAppPageComponent {
     registryUser: '',
     registryPassword: '',
     variables: '',
+    publishHostPorts: false,
   };
+  private detectedYaml = '';
+  private detectedHealthcheck = false;
+  get composeHasHealthcheck() {
+    if (this.draft.runtime !== 'docker-compose') return false;
+    if (this.draft.yaml !== this.detectedYaml) {
+      this.detectedYaml = this.draft.yaml;
+      this.detectedHealthcheck = hasComposeHealthcheck(this.draft.yaml);
+    }
+    return this.detectedHealthcheck;
+  }
+  get healthMode(): HealthCheckMode {
+    return this.composeHasHealthcheck ? 'container' : this.draft.healthMode;
+  }
   private draftPayload() {
     const app = this.draft;
     const workload =
@@ -50,9 +68,9 @@ export class NewAppPageComponent {
     return {
       name: app.name,
       description: app.description,
-      healthCheckMode: app.healthMode,
+      healthCheckMode: this.healthMode,
       healthEndpoint:
-        app.healthMode === 'endpoint' ? app.healthPath : undefined,
+        this.healthMode === 'endpoint' ? app.healthPath : undefined,
       registryHost: app.registryHost || undefined,
       registryUsername: app.registryUser || undefined,
       registryPassword: app.registryPassword || undefined,
@@ -61,11 +79,17 @@ export class NewAppPageComponent {
         runtimeKind: app.runtime,
         ...workload,
         envVars: parseVariables(app.variables),
+        publishHostPorts: app.runtime === 'docker' && app.publishHostPorts,
       })),
     };
   }
 
   async createApp() {
+    if (this.variablesLoading || this.composeLoading) return;
+    if (this.draft.runtime === 'docker-compose' && !this.draft.yaml.trim()) {
+      this.actions.error.set('Paste or upload Compose YAML.');
+      return;
+    }
     await this.actions.run(async () => {
       const payload = this.draftPayload();
       if (!this.review()) {
@@ -105,18 +129,6 @@ export class NewAppPageComponent {
         },
       );
       await this.router.navigate(['/apps', this.draftId]);
-    });
-  }
-  async uploadCompose(event: Event) {
-    const file = (event.target as HTMLInputElement).files?.[0];
-    if (!file) return;
-    if (file.size > 64 * 1024) {
-      this.actions.error.set('Select a Compose file under 64 KB.');
-      return;
-    }
-    await this.actions.run(async () => {
-      this.draft.yaml = await file.text();
-      this.review.set(null);
     });
   }
 }

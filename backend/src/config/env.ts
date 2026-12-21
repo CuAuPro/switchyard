@@ -1,13 +1,16 @@
 import dotenv from 'dotenv';
 import { existsSync } from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
-const cwdEnvPath = path.resolve(process.cwd(), '.env');
-const rootEnvPath = path.resolve(process.cwd(), '..', '.env');
-
-if (existsSync(cwdEnvPath)) {
-  dotenv.config({ path: cwdEnvPath });
-} else if (existsSync(rootEnvPath)) {
+// Repository builds live in backend/src or backend/dist; the Docker image
+// places the backend directly in /app. Neither layout uses backend/.env.
+const applicationRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const rootEnvPath = path.join(
+  path.basename(applicationRoot) === 'backend' ? path.dirname(applicationRoot) : applicationRoot,
+  '.env',
+);
+if (existsSync(rootEnvPath)) {
   dotenv.config({ path: rootEnvPath });
 }
 
@@ -23,10 +26,10 @@ const parseBoolean = (value: string | undefined, fallback: boolean) => {
   return fallback;
 };
 
-const routerContainerDefault = Boolean(process.env.DOCKER_NETWORK && process.env.DOCKER_NETWORK.length > 0);
+const dockerNetwork = process.env.DOCKER_NETWORK?.trim() || 'switchyard-net';
 const healthUseContainerTargets = parseBoolean(
   process.env.HEALTH_USE_CONTAINER_TARGETS,
-  routerContainerDefault,
+  Boolean(dockerNetwork),
 );
 
 export const env = {
@@ -34,19 +37,19 @@ export const env = {
   jwtSecret: requiredJwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '1h',
   healthCheckIntervalMs: Number(process.env.HEALTH_CHECK_INTERVAL_MS ?? 30000),
-  caddyAdminUrl: process.env.CADDY_ADMIN_URL ?? '',
+  caddyAdminUrl: process.env.CADDY_ADMIN_URL ?? 'http://caddy:2019',
   caddyTlsCertFile: process.env.CADDY_TLS_CERT_FILE?.trim() ?? '',
   caddyTlsKeyFile: process.env.CADDY_TLS_KEY_FILE?.trim() ?? '',
-  dockerNetwork: process.env.DOCKER_NETWORK ?? '',
+  dockerNetwork,
   routerTargetHost: (process.env.ROUTER_TARGET_HOST ?? 'http://localhost').replace(/\/$/, ''),
   routerDomain: (process.env.ROUTER_DOMAIN ?? 'localhost').replace(/^\./, ''),
-  routerHttpPort: Number(process.env.ROUTER_HTTP_PORT ?? (process.env.ROUTER_DOMAIN && process.env.ROUTER_DOMAIN !== 'localhost' ? 80 : 8080)),
+  routerHttpPort: process.env.ROUTER_HTTP_PORT?.trim() ? Number(process.env.ROUTER_HTTP_PORT) : undefined,
   healthUseContainerTargets,
   portRangeStart: Number(process.env.PORT_RANGE_START ?? 4100),
   portRangeEnd: Number(process.env.PORT_RANGE_END ?? 4700),
   consoleSubdomain: (process.env.ROUTER_CONSOLE_SUBDOMAIN ?? 'console').trim(),
-  consoleTargetOrigin: (process.env.CONSOLE_TARGET_ORIGIN ?? 'http://frontend:80').replace(/\/$/, ''),
-  consoleApiTargetOrigin: (process.env.CONSOLE_API_TARGET_ORIGIN ?? 'http://backend:4201').replace(/\/$/, ''),
+  consoleTargetOrigin: (process.env.CONSOLE_TARGET_ORIGIN ?? 'http://switchyard:4201').replace(/\/$/, ''),
+  consoleApiTargetOrigin: (process.env.CONSOLE_API_TARGET_ORIGIN ?? 'http://switchyard:4201').replace(/\/$/, ''),
 };
 
 export type Role = 'viewer' | 'operator' | 'admin';

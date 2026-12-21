@@ -8,11 +8,12 @@ import {
 import { ApiService } from '../../../../core/services/api.service';
 import { slotLabel } from '../../../workspace/app-display';
 import { parseVariables } from '../../../workspace/environment-variables';
+import { ConfigurationFileInputComponent } from '../../../workspace/configuration-file-input.component';
 import { AppDetailState } from '../app-detail-state.service';
 
 @Component({
   selector: 'app-settings',
-  imports: [FormsModule, TitleCasePipe],
+  imports: [FormsModule, TitleCasePipe, ConfigurationFileInputComponent],
   templateUrl: './settings.page.html',
   styleUrl: './settings.page.scss',
 })
@@ -34,14 +35,33 @@ export class AppSettingsPageComponent {
     registryUser: '',
     registryPassword: '',
   };
-  slotSettings = { slot: 'slot-a', variables: '', remove: [] as string[] };
+  slotSettings = {
+    slot: 'slot-a',
+    variables: '',
+    remove: [] as string[],
+    publishHostPorts: false,
+  };
+  variablesLoading = false;
+  get composeHasHealthcheck() {
+    return this.service()?.composeHasHealthcheck ?? false;
+  }
+  get healthMode(): HealthCheckMode {
+    return this.composeHasHealthcheck ? 'container' : this.settings.healthMode;
+  }
   private populatedId = '';
   constructor() {
     effect(() => {
       const app = this.service();
       if (app && app.id !== this.populatedId) {
         this.populateSettings(app);
-        this.slotSettings = { slot: 'slot-a', variables: '', remove: [] };
+        this.slotSettings = {
+          slot: 'slot-a',
+          variables: '',
+          remove: [],
+          publishHostPorts:
+            app.environments.find((slot) => slot.label === 'slot-a')
+              ?.publishHostPorts ?? false,
+        };
         this.populatedId = app.id;
       }
     });
@@ -62,15 +82,11 @@ export class AppSettingsPageComponent {
     await this.app.actions.run(async () => {
       const saved = await this.api.request<Service>(this.app.path(), 'PATCH', {
         description: this.settings.description,
-        healthCheckMode: this.settings.healthMode,
+        healthCheckMode: this.healthMode,
         healthEndpoint:
-          this.settings.healthMode === 'endpoint'
-            ? this.settings.healthPath
-            : undefined,
+          this.healthMode === 'endpoint' ? this.settings.healthPath : undefined,
         autoFailover:
-          this.settings.healthMode === 'disabled'
-            ? false
-            : this.settings.autoFailover,
+          this.healthMode === 'disabled' ? false : this.settings.autoFailover,
         registryHost: this.settings.registryHost,
         registryUsername: clearRegistry
           ? ''
@@ -91,6 +107,31 @@ export class AppSettingsPageComponent {
     );
   }
 
+  selectSlot(label: string) {
+    this.slotSettings.slot = label;
+    this.slotSettings.remove = [];
+    this.slotSettings.publishHostPorts =
+      this.settingsSlot()?.publishHostPorts ?? false;
+  }
+
+  async saveNetworking() {
+    const label = this.slotSettings.slot;
+    const publishHostPorts = this.slotSettings.publishHostPorts;
+    await this.app.actions.run(async () => {
+      const updated = await this.api.request<Service>(
+        this.app.path(),
+        'PATCH',
+        {
+          environments: [{ label, publishHostPorts }],
+        },
+      );
+      this.service.set(updated);
+      this.app.actions.feedback.set(
+        'Port setting saved. Recreate or redeploy the slot to apply it.',
+      );
+    });
+  }
+
   toggleKey(key: string, checked: boolean) {
     this.slotSettings.remove = checked
       ? [...this.slotSettings.remove, key]
@@ -98,6 +139,7 @@ export class AppSettingsPageComponent {
   }
 
   async saveVariables() {
+    if (this.variablesLoading) return;
     await this.app.actions.run(async () => {
       const updated = await this.api.request<Service>(
         this.app.path(),

@@ -1,0 +1,127 @@
+<div class="input-header">
+  <span class="field-label">{{ label() }}</span>
+  <div class="mode-switch" role="group" [attr.aria-label]="format().modeLabel">
+    <button
+      type="button"
+      [class.active]="mode() === 'paste'"
+      [attr.aria-pressed]="mode() === 'paste'"
+      [disabled]="disabled() || loading()"
+      (click)="selectMode('paste')"
+    >
+      <i class="pi pi-code" aria-hidden="true"></i> Paste
+    </button>
+    <button
+      type="button"
+      [class.active]="mode() === 'upload'"
+      [attr.aria-pressed]="mode() === 'upload'"
+      [disabled]="disabled() || loading()"
+      (click)="selectMode('upload')"
+    >
+      <i class="pi pi-upload" aria-hidden="true"></i> Upload file
+    </button>
+  </div>
+</div>
+<input
+  #fileInput
+  type="file"
+  hidden
+  [attr.aria-label]="format().inputLabel"
+  [accept]="format().accept"
+  [disabled]="disabled() || loading()"
+  (change)="upload($event)"
+/>
+
+@if (mode() === "paste") {
+  <textarea
+    [name]="format().fieldName"
+    [required]="required()"
+    [attr.aria-label]="label()"
+    [value]="value()"
+    (input)="edit($any($event.target).value)"
+    [rows]="rows()"
+    [placeholder]="format().placeholder"
+    spellcheck="false"
+    autocomplete="off"
+    [disabled]="disabled() || loading()"
+  ></textarea>
+  <small>{{ format().pasteHelp }}</small>
+} @else {
+  <div
+    class="upload-panel"
+    [class.dragging]="dragging()"
+    [class.unavailable]="disabled() || loading()"
+    (dragover)="dragOver($event)"
+    (dragleave)="dragging.set(false)"
+    (drop)="drop($event)"
+  >
+    @if (fileInfo(); as file) {
+      <div class="file-summary" role="status">
+        <span class="file-icon"
+          ><i class="pi pi-file-check" aria-hidden="true"></i
+        ></span>
+        <div class="file-details">
+          <strong [title]="file.name">{{ file.name }}</strong>
+          <span
+            >{{ file.size }} <span aria-hidden="true">·</span>
+            {{ file.summary }}</span
+          >
+        </div>
+        <i class="pi pi-check-circle loaded-check" aria-hidden="true"></i>
+      </div>
+      <div class="file-actions">
+        <button
+          type="button"
+          [disabled]="disabled() || loading()"
+          (click)="fileInput.click()"
+        >
+          <i class="pi pi-refresh" aria-hidden="true"></i> Change file
+        </button>
+        <button
+          type="button"
+          class="review-button"
+          [disabled]="disabled() || loading()"
+          (click)="selectMode('paste')"
+        >
+          Review &amp; edit <i class="pi pi-arrow-right" aria-hidden="true"></i>
+        </button>
+      </div>
+    } @else {
+      <button
+        type="button"
+        class="choose-file"
+        [disabled]="disabled() || loading()"
+        (click)="fileInput.click()"
+      >
+        <span class="upload-icon"
+          ><i class="pi pi-cloud-upload" aria-hidden="true"></i
+        ></span>
+        <strong>{{
+          loading()
+            ? "Reading your file…"
+            : dragging()
+              ? "Drop your file here"
+              : format().dropTitle
+        }}</strong>
+        <span>or <span class="browse-text">browse files</span></span>
+        <small
+          >{{ format().fileTypes }} <span aria-hidden="true">·</span> up to 64
+          KB</small
+        >
+      </button>
+    }
+  </div>
+  <small>{{
+    fileInfo()
+      ? "Ready to review. Values are saved when you submit the form."
+      : "Your file fills the editable draft. Existing draft text will be replaced."
+  }}</small>
+}
+@if (error()) {
+  <div class="error" role="alert">
+    <i class="pi pi-exclamation-circle" aria-hidden="true"></i
+    ><span>{{ error() }}</span>
+  </div>
+}
+@if (loading()) {
+  <small role="status">Reading file…</small>
+}

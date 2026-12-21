@@ -8,6 +8,7 @@ import {
   loginSchema,
   setupInitializationSchema,
   switchSchema,
+  stopEnvironmentSchema,
   updateServiceSchema,
 } from '../utils/validators.js';
 
@@ -305,6 +306,10 @@ registry.registerPath({
   security: [{ bearerAuth: [] }],
   request: {
     params: EnvironmentLabelParamSchema,
+    body: {
+      required: false,
+      content: { 'application/json': { schema: stopEnvironmentSchema } },
+    },
   },
   responses: {
     200: {
@@ -459,4 +464,22 @@ registry.registerPath({
       })),
     }) } },
   } },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/services/{serviceId}/environments/{label}/release-source',
+  tags: ['Environments'],
+  security: [{ bearerAuth: [] }],
+  request: { params: EnvironmentLabelParamSchema },
+  responses: {
+    200: {
+      description: 'Current slot release source for deployment editing; admin/operator only. Not cached.',
+      content: { 'application/json': { schema: z.object({
+        composeYaml: z.string().nullable(),
+        dockerImage: z.string().nullable(),
+        appPort: z.number().nullable(),
+      }) } },
+    },
+  },
 });

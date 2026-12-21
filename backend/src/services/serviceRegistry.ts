@@ -1,5 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import YAML from 'yaml';
+import { validateComposeEnvFile } from '../lib/composeEnv.js';
 
 import { getDatabase } from '../db/database.js';
 import { beginOperation, hasPendingOperation, listOperations } from '../db/operations.js';
@@ -36,6 +37,7 @@ import {
   stopDockerContainer,
 } from '../lib/docker.js';
 import { parseEnvironmentMetadata, ContainerState, RuntimeKind } from '../lib/environmentMetadata.js';
+import { hasComposeHealthcheck } from '../lib/composeHealth.js';
 import { findAvailablePort, isPortAvailable } from '../lib/ports.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import { eventBus } from '../utils/eventBus.js';
@@ -56,6 +58,7 @@ type ServiceInput = {
     composeYaml?: string;
     composeProjectName?: string;
     appPort?: number;
+    publishHostPorts?: boolean;
     envVars?: Record<string, string>;
   }>;
 };
@@ -85,6 +88,7 @@ type EnvironmentUpdateInput = {
   composeYaml?: string;
   composeProjectName?: string;
   appPort?: number;
+  publishHostPorts?: boolean;
   envVars?: Record<string, string>;
   removeEnvVars?: string[];
 };
@@ -105,6 +109,7 @@ type UpdateServiceInput = {
 type EnvironmentToggleInput = {
   serviceId: string;
   environmentLabel: string;
+  confirmProductionStop?: boolean;
 };
 
 
@@ -155,7 +160,7 @@ const sanitizeName = (value: string) =>
   value
     .trim()
     .toLowerCase()
-    .replace(/đ/g, 'd')
+    .replace(/Ä‘/g, 'd')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
@@ -401,7 +406,7 @@ const gatherUsedPorts = (excludeEnvironmentId?: string) => {
 
 const routerHost = envConfig.routerTargetHost.replace(/\/$/, '');
 
-const buildTargetUrl = (hostPort: number, metadata: JsonValue | null) => {
+const buildTargetUrl = (hostPort: number | undefined, metadata: JsonValue | null) => {
   const meta = parseMetadata(metadata);
   const composeRoute = meta.composeRoutes?.[0];
   if (envConfig.dockerNetwork && composeRoute) {
@@ -410,7 +415,8 @@ const buildTargetUrl = (hostPort: number, metadata: JsonValue | null) => {
   if (envConfig.dockerNetwork && meta.containerName && meta.appPort) {
     return `http://${meta.containerName}:${meta.appPort}`;
   }
-  return `${routerHost}:${hostPort}`;
+  if (hostPort) return `${routerHost}:${hostPort}`;
+  throw new HttpError(400, 'Configure DOCKER_NETWORK or enable host port publishing for image slots.');
 };
 
 const resolveDockerImage = (envInput: ServiceInput['environments'][number], existing?: string | null) =>
@@ -433,9 +439,10 @@ const buildEnvRecord = async ({
 }) => {
   const existingMeta = parseMetadata(existing?.metadata);
   const { hostPort: existingHostPort, appPort: existingAppPort, envVars: existingEnvVars } = existingMeta;
-  const hostPort = await reserveHostPort(existingHostPort, usedPorts);
   const envVars = normalizeEnvVars(input.envVars) ?? existingEnvVars;
   const runtimeKind = normalizeRuntimeKind(input.runtimeKind ?? existingMeta.runtimeKind);
+  const publishHostPorts = runtimeKind === 'docker' && (input.publishHostPorts ?? existingMeta.publishHostPorts ?? false);
+  const hostPort = publishHostPorts ? await reserveHostPort(existingHostPort, usedPorts) : undefined;
   const dockerImage = runtimeKind === 'docker' ? resolveDockerImage(input, existing?.dockerImage) : null;
   const containerName = buildContainerName(serviceName, label);
   const composeConfig =
@@ -480,6 +487,7 @@ const buildEnvRecord = async ({
 
   const metadata = mergeMetadata(existing?.metadata, {
     hostPort,
+    publishHostPorts,
     appPort,
     envVars,
     containerName: runtimeKind === 'docker-compose' ? primaryComposeRoute?.alias ?? containerName : containerName,
@@ -490,8 +498,8 @@ const buildEnvRecord = async ({
     composeRoutes: composeRoutes,
   });
 
-  if (metadata.containerState !== 'running' && metadata.containerState !== 'stopped') {
-    metadata.containerState = 'stopped';
+  if (!['running', 'stopped', 'missing'].includes(String(metadata.containerState))) {
+    metadata.containerState = 'missing';
   }
 
   return {
@@ -530,6 +538,10 @@ const serializeService = (service: ServiceWithRelations) => {
     description: service.description,
     repositoryUrl: service.repositoryUrl,
     healthCheckMode: service.healthCheckMode,
+    composeHasHealthcheck: envRecords.some(environment => {
+      const metadata = parseMetadata(environment.metadata);
+      return metadata.runtimeKind === 'docker-compose' && hasComposeHealthcheck(metadata.composeYaml ?? '');
+    }),
     healthEndpoint: service.healthEndpoint,
     registryHost: service.registryHost,
     registryPasswordSet: Boolean(service.registryPassword),
@@ -561,9 +573,10 @@ const serializeService = (service: ServiceWithRelations) => {
         lastLatencyMs: env.lastLatencyMs,
         lastCheckAt: env.lastCheckAt,
         hostPort: meta.hostPort ?? null,
+        publishHostPorts: meta.publishHostPorts ?? false,
         appPort: meta.appPort ?? null,
         envKeys: Object.keys(meta.envVars ?? {}).sort(),
-        containerState: 'runtimeUnavailable' in env && env.runtimeUnavailable ? 'unknown' as const : meta.containerState ?? 'stopped',
+        containerState: 'runtimeUnavailable' in env && env.runtimeUnavailable ? 'unknown' as const : meta.containerState ?? 'missing',
         containerName: meta.containerName ?? buildContainerName(service.name, env.label),
       };
     }),
@@ -593,7 +606,7 @@ const syncServiceRuntimeState = async (service: ServiceWithRelations) => {
       Object.assign(environment, { runtimeUnavailable: true });
       return;
     }
-    const normalized: ContainerState = dockerState === 'running' ? 'running' : 'stopped';
+    const normalized: ContainerState = dockerState;
     if (normalized !== meta.containerState) {
       const metadata = mergeMetadata(environment.metadata, { containerState: normalized });
       writeObservedContainerState(environment.id, environment.releaseId, normalized);
@@ -623,10 +636,13 @@ const provisionDocker = async (
 
   for (const env of environments) {
     const parsed = parseMetadata(env.metadata);
-    const { hostPort, appPort, envVars: customEnvVars } = parsed;
-    if (!hostPort) continue;
+    const { appPort, envVars: customEnvVars } = parsed;
     const containerName = parsed.containerName ?? buildContainerName(serviceName, env.label);
     const runtimeKind = parsed.runtimeKind ?? 'docker';
+    const publishHostPorts = runtimeKind === 'docker' && parsed.publishHostPorts === true;
+    const hostPort = publishHostPorts
+      ? parsed.hostPort ?? await reserveHostPort(undefined, gatherUsedPorts())
+      : undefined;
     const envVars = {
       ...(customEnvVars ?? {}),
       APP_COLOR: env.label,
@@ -672,6 +688,7 @@ const provisionDocker = async (
 
     const updatedMetadata = mergeMetadata(env.metadata, {
       hostPort,
+      publishHostPorts,
       appPort,
       containerState: 'running',
       containerName,
@@ -703,9 +720,11 @@ function composeServices(source: string) {
   }
   if (doc.include) throw new HttpError(400, 'Inline Compose includes before uploading.');
   for (const [name, service] of Object.entries(doc.services)) {
-    if (!service || typeof service.image !== 'string' || service.image.includes('$' + '{') || service.build || service.extends || service.env_file) {
+    if (!service || typeof service.image !== 'string' || service.image.includes('$' + '{') || service.build || service.extends) {
       throw new HttpError(400, `${name} needs an explicit prebuilt image. Inline external files and build images before uploading.`);
     }
+    try { validateComposeEnvFile(service, name); }
+    catch (error) { throw new HttpError(400, (error as Error).message); }
     const ports = extractComposeServicePorts(service);
     if (ports.some((port) => port > 65535)) throw new HttpError(400, `${name} has an invalid port.`);
     if (service.ports) {
@@ -723,6 +742,10 @@ export function previewService(input: ServiceInput) {
   }
   if (serviceNameExists(name)) throw new HttpError(409, `App '${name}' already exists.`);
   const slot = normalizeEnvs(input).slotA;
+  if (!envConfig.dockerNetwork && input.environments.some(environment =>
+    (environment.runtimeKind ?? 'docker') === 'docker' && !environment.publishHostPorts)) {
+    throw new HttpError(400, 'Configure DOCKER_NETWORK or enable host port publishing for image slots.');
+  }
   if (input.healthCheckMode === 'endpoint' && !input.healthEndpoint) throw new HttpError(400, 'Enter a health check path.');
   let endpoints = [name];
   if (slot.runtimeKind === 'docker-compose') {
@@ -787,6 +810,22 @@ export const registerService = async (input: ServiceInput, actor: ActorUser) => 
   });
   return serializeService(hydrated);
 };
+
+export function getSlotReleaseSource(serviceId: string, label: string, actor: ActorUser) {
+  requireRole(actor.role, ['admin', 'operator']);
+  const service = findServiceWithHistory(serviceId);
+  if (!service) throw new HttpError(404, 'App not found.');
+  const slot = service.environments.find(environment => environment.label === label);
+  if (!slot) throw new HttpError(404, 'Slot not found.');
+  const metadata = parseMetadata(slot.metadata);
+  const release = service.deployments.find(deployment => deployment.id === slot.releaseId);
+  const artifacts = cloneMetadata(release?.metadata ?? null);
+  return {
+    composeYaml: typeof artifacts.sourceCompose === 'string' ? artifacts.sourceCompose : metadata.composeYaml ?? null,
+    dockerImage: typeof artifacts.sourceImage === 'string' ? artifacts.sourceImage : slot.dockerImage,
+    appPort: metadata.appPort ?? null,
+  };
+}
 
 export const getServiceDetails = async (id: string) => {
   const service = findServiceWithHistory(id);
@@ -929,6 +968,18 @@ export const updateServiceConfig = async (input: UpdateServiceInput, actor: Acto
         throw new HttpError(400, `Compose project name is fixed after init for ${envInput.label}`);
       }
 
+      if (typeof envInput.publishHostPorts === 'boolean' && envInput.publishHostPorts !== (parsed.publishHostPorts ?? false)) {
+        if (nextRuntimeKind !== 'docker' && envInput.publishHostPorts) {
+          throw new HttpError(400, 'Host port publishing applies only to Docker image slots.');
+        }
+        if (!envInput.publishHostPorts && !envConfig.dockerNetwork) {
+          throw new HttpError(400, 'Configure DOCKER_NETWORK before disabling host port publishing.');
+        }
+        metadataPatch.publishHostPorts = envInput.publishHostPorts;
+        envChangeDetails.push(`host port publishing ${envInput.publishHostPorts ? 'enabled' : 'disabled'} for the next slot recreation`);
+        envMetadata.publishHostPorts = envInput.publishHostPorts;
+      }
+
       if (nextRuntimeKind === 'docker' && typeof envInput.appPort === 'number' && envInput.appPort !== parsed.appPort) {
         if (parsed.containerState === 'running') {
           throw new HttpError(400, `Stop ${envInput.label} before changing APP_PORT`);
@@ -1028,7 +1079,12 @@ export const deployVersion = async (input: DeploymentInput, actor: ActorUser) =>
   const service = findService(input.serviceId);
   if (!service) throw new HttpError(404, 'App not found.');
   const target = service.environments.find((slot) => slot.label === input.environmentLabel);
-  if (!target || target.isActive) throw new HttpError(409, 'Deploy to the preview slot.');
+  if (!target) throw new HttpError(404, 'Slot not found.');
+  if (target.isActive) {
+    const metadata = parseMetadata(target.metadata);
+    const state = metadata.containerName ? await getDockerContainerState(metadata.containerName) : 'unknown';
+    if (state !== 'stopped') throw new HttpError(409, 'Stop the production slot before deploying here, or deploy to staging.');
+  }
   if (input.bothSlots && service.activeTrafficId) {
     throw new HttpError(409, 'Move live traffic before deploying to both slots.');
   }
@@ -1096,7 +1152,7 @@ export const deployVersion = async (input: DeploymentInput, actor: ActorUser) =>
         operation.step('Starting ' + candidate.label);
         const record = await buildEnvRecord({
           serviceName: service.name, label: candidate.label, existing: candidate, usedPorts: gatherUsedPorts(candidate.id),
-          isActive: false, input: { label: candidate.label, runtimeKind, composeYaml, dockerImage: image, appPort: input.appPort },
+          isActive: candidate.isActive, input: { label: candidate.label, runtimeKind, composeYaml, dockerImage: image, appPort: input.appPort },
         });
         touched = true;
         updateEnvironmentHealth(candidate.id, 'unknown');
@@ -1125,7 +1181,7 @@ export const deployVersion = async (input: DeploymentInput, actor: ActorUser) =>
       }
       operation.succeed();
       await logActivity({ serviceId: service.id, environmentId: target.id, actor, type: 'deployment.ready',
-        message: `Revision ${version} is ready to preview` });
+        message: `Revision ${version} deployed to ${targets.map(slot => slot.label).join(', ')}` });
     } catch (error) {
       if (touched && !verified) updateEnvironmentHealth(deployingSlot.id, 'unhealthy');
       finishDeployment(deploymentId, 'failing', artifacts);
@@ -1141,8 +1197,8 @@ export async function retryDeployment(serviceId: string, actor: ActorUser) {
   if (!service) throw new HttpError(404, 'App not found.');
   const previous = service.deployments[0];
   const slot = service.environments.find((environment) => environment.id === previous?.environmentId);
-  if (!previous || previous.status !== 'failing' || !slot || slot.isActive) {
-    throw new HttpError(409, 'There is no failed deployment to retry in the preview slot.');
+  if (!previous || previous.status !== 'failing' || !slot) {
+    throw new HttpError(409, 'There is no failed deployment to retry.');
   }
   const source = cloneMetadata(previous.metadata);
   return deployVersion({
@@ -1196,8 +1252,11 @@ export const startEnvironment = async (input: EnvironmentToggleInput, actor: Act
 async function stopSlot(input: EnvironmentToggleInput, actor: ActorUser, remove: boolean) {
   requireRole(actor.role, ['admin', 'operator']);
   const { service, slot, metadata } = requireSlot(input);
-  if (slot.isActive || routingStatus() !== 'ready') {
+  if (routingStatus() !== 'ready' || (remove && slot.isActive)) {
     throw new HttpError(409, 'Confirm the live route and move traffic off this slot first.');
+  }
+  if (slot.isActive && input.confirmProductionStop !== true) {
+    throw new HttpError(409, 'Confirm stopping the production slot. Live traffic may be interrupted.');
   }
   const operation = beginOperation(service.id, remove ? 'remove' : 'stop', slot.label,
     remove ? 'Removing stopped runtime' : 'Stopping runtime');
@@ -1206,7 +1265,7 @@ async function stopSlot(input: EnvironmentToggleInput, actor: ActorUser, remove:
       throw new HttpError(409, 'Stop the slot before removing it.');
     }
     await stopRuntime(metadata, remove);
-    updateEnvironment(slot.id, { metadata: mergeMetadata(slot.metadata, { containerState: 'stopped' }) });
+    updateEnvironment(slot.id, { metadata: mergeMetadata(slot.metadata, { containerState: remove ? 'missing' : 'stopped' }) });
     updateEnvironmentHealth(slot.id, 'unknown');
     operation.succeed();
   } catch (error) {

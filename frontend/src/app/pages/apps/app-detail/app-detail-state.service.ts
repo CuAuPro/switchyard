@@ -6,7 +6,7 @@ import {
 } from '../../../core/models/service.model';
 import { ApiService } from '../../../core/services/api.service';
 import { RealtimeService } from '../../../core/services/realtime.service';
-import { operationLabel, slotLabel } from '../../workspace/app-display';
+import { canDeployToSlot, operationLabel, slotLabel } from '../../workspace/app-display';
 import { PageLoader } from '../../workspace/page-loader.service';
 import { WorkspaceActions } from '../../workspace/workspace-actions.service';
 
@@ -60,7 +60,7 @@ export class AppDetailState {
     return this.loader.refresh();
   }
   openRelease(slot = this.preview()) {
-    if (slot && !slot.isActive) this.releaseSlot.set(slot);
+    if (slot && canDeployToSlot(slot)) this.releaseSlot.set(slot);
   }
   private readinessIsFresh(slot: ServiceEnvironment) {
     return Boolean(
@@ -99,19 +99,36 @@ export class AppDetailState {
   }
 
   slotAction(slot: ServiceEnvironment, action: 'start' | 'stop' | 'remove') {
+    const app = this.service();
+    const path =
+      this.path() + '/environments/' + encodeURIComponent(slot.label);
+    const productionStop = action === 'stop' && slot.isActive;
+    const label =
+      action === 'start' && slot.containerState === 'missing'
+        ? 'Recreate container'
+        : this.operationLabel(action);
+    const execute = async (confirmProductionStop = false) => {
+      await this.api.request(
+        action === 'remove' ? path : path + '/' + action,
+        action === 'remove' ? 'DELETE' : 'POST',
+        confirmProductionStop ? { confirmProductionStop: true } : undefined,
+      );
+      await this.refresh();
+    };
     this.actions.confirmation.set({
-      title: `${this.operationLabel(action)}?`,
-      description: `This affects ${this.service()?.name}, ${this.slotLabel(slot.label)}.`,
-      label: this.operationLabel(action),
+      title: `${label}?`,
+      description: `This affects ${app?.name}, ${this.slotLabel(slot.label)}.`,
+      label,
       danger: action === 'remove',
       run: async () => {
-        const path =
-          this.path() + '/environments/' + encodeURIComponent(slot.label);
-        await this.api.request(
-          action === 'remove' ? path : path + '/' + action,
-          action === 'remove' ? 'DELETE' : 'POST',
-        );
-        await this.refresh();
+        if (!productionStop) return execute();
+        this.actions.confirmation.set({
+          title: 'Stop production?',
+          description: `${app?.name}, ${this.slotLabel(slot.label)} is receiving production traffic. Stopping it can interrupt live requests. This action does not switch Caddy traffic. Start the slot or route traffic to a healthy slot to restore service.${app?.autoFailover ? ' Automatic failover is enabled and may switch traffic afterward.' : ''}`,
+          label: 'Stop production',
+          danger: true,
+          run: () => execute(true),
+        });
       },
     });
   }

@@ -143,7 +143,7 @@ export function updateEnvironment(id: string, changes: EnvironmentChanges) {
     revision: changes.revision ?? null, releaseId: changes.releaseId ?? null });
 }
 
-export function writeObservedContainerState(id: string, releaseId: string | null, state: 'running' | 'stopped') {
+export function writeObservedContainerState(id: string, releaseId: string | null, state: 'running' | 'stopped' | 'missing') {
   getDatabase().prepare(`
     UPDATE "ServiceEnvironment"
     SET metadata = json_set(coalesce(metadata, '{}'), '$.containerState', ?)

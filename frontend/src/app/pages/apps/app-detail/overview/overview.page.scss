@@ -133,3 +133,22 @@
     box-shadow: none;
   }
 }
+
+.runtime-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.status-dot {
+  --led-color: #94a3b8;
+  width: 0.6rem;
+  height: 0.6rem;
+  flex: 0 0 0.6rem;
+  border-radius: 50%;
+  background: var(--led-color);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--led-color) 15%, transparent),
+    0 0 7px color-mix(in srgb, var(--led-color) 30%, transparent);
+}
+.status-dot[data-tone='green'] { --led-color: #22c55e; }
+.status-dot[data-tone='red'] { --led-color: #ef4444; }
+.status-dot[data-tone='amber'] { --led-color: #f59e0b; }

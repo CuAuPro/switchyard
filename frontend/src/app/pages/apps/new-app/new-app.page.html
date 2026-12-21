@@ -25,6 +25,7 @@
       <input
         type="radio"
         name="runtime"
+        [disabled]="busy() || composeLoading"
         [(ngModel)]="draft.runtime"
         value="docker"
       />
@@ -37,6 +38,7 @@
       <input
         type="radio"
         name="runtime"
+        [disabled]="busy() || composeLoading"
         [(ngModel)]="draft.runtime"
         value="docker-compose"
       />
@@ -77,24 +79,16 @@
     /></label>
   </div>
   } @else {
-  <label
-    >Compose YAML
-    <textarea
-      name="yaml"
-      [(ngModel)]="draft.yaml"
-      rows="9"
-      spellcheck="false"
-      required
-    ></textarea>
-  </label>
-  <label class="file-label"
-    >Or upload a Compose file
-    <input type="file" accept=".yml,.yaml" (change)="uploadCompose($event)"
-  /></label>
-  <p class="subdued">
-    Expose one HTTP port per routed service. Switchyard creates separate
-    projects for the two slots.
-  </p>
+  <app-configuration-file-input
+    kind="compose"
+    label="Compose YAML"
+    [value]="draft.yaml"
+    (valueChange)="draft.yaml = $event; review.set(null)"
+    [(loading)]="composeLoading"
+    [disabled]="busy()"
+    [required]="true"
+    [rows]="9"
+  />
   }
   <details>
     <summary>Advanced settings</summary>
@@ -105,13 +99,18 @@
       <div class="fields">
         <label
           >Health check
-          <select name="health" [(ngModel)]="draft.healthMode">
+          <select
+            name="health"
+            [ngModel]="healthMode"
+            (ngModelChange)="draft.healthMode = $event"
+            [disabled]="composeHasHealthcheck"
+          >
             <option value="container">Docker health check</option>
             <option value="endpoint">HTTP endpoint</option>
             <option value="disabled">Disabled</option>
           </select></label
         >
-        @if (draft.healthMode === 'endpoint') {
+        @if (healthMode === 'endpoint') {
         <label
           >Health check path
           <input
@@ -122,16 +121,32 @@
         /></label>
         }
       </div>
-      <label
-        >Environment variables
-        <textarea
-          name="variables"
-          [(ngModel)]="draft.variables"
-          rows="3"
-          placeholder="KEY=value"
-          spellcheck="false"
-        ></textarea>
+      @if (composeHasHealthcheck) {
+      <small>Health check defined in Compose YAML.</small> } @if (draft.runtime
+      === 'docker') {
+      <label class="choice" [class.selected]="draft.publishHostPorts">
+        <input
+          type="checkbox"
+          role="switch"
+          name="publish-host-ports"
+          [(ngModel)]="draft.publishHostPorts"
+        />
+        <span
+          ><strong>Publish host ports</strong
+          ><small
+            >Expose image slots on the VM's network interfaces. Leave disabled
+            for access through Caddy only.</small
+          ></span
+        >
       </label>
+      }
+      <app-configuration-file-input
+        [value]="draft.variables"
+        (valueChange)="draft.variables = $event; review.set(null)"
+        [(loading)]="variablesLoading"
+        [disabled]="busy()"
+        [rows]="3"
+      />
       <div class="fields">
         <label
           >Registry host
@@ -181,7 +196,11 @@
       Edit details
     </button>
     }
-    <button type="submit" class="primary" [disabled]="busy()">
+    <button
+      type="submit"
+      class="primary"
+      [disabled]="busy() || variablesLoading || composeLoading"
+    >
       {{ busy() ? 'Working…' : review() ? 'Deploy' : 'Review deployment' }}
     </button>
   </div>

@@ -5,7 +5,17 @@ export function slotLabel(label?: string | null) {
   return label === 'slot-a' ? 'Slot A' : label === 'slot-b' ? 'Slot B' : 'App';
 }
 
+export function containerLabel(slot: ServiceEnvironment) {
+  return {
+    running: 'Running',
+    stopped: 'Stopped',
+    missing: 'Not present',
+    unknown: 'Runtime unreachable',
+  }[slot.containerState];
+}
+
 export function healthLabel(slot: ServiceEnvironment) {
+  if (slot.containerState === 'missing') return 'No container';
   if (slot.containerState === 'unknown') return 'Runtime unreachable';
   if (slot.containerState !== 'running') return 'Not running';
   return slot.status === 'unknown' ? 'Unverified' : slot.status;
@@ -82,4 +92,17 @@ export function memoryUsage(value: Resources) {
   return value.memoryBytes === null
     ? '—'
     : bytes(value.memoryBytes) + ' / ' + bytes(value.memoryLimitBytes);
+}
+
+export function canDeployToSlot(slot: ServiceEnvironment) {
+  return !slot.isActive || slot.containerState === 'stopped';
+}
+
+export function containerTone(slot: ServiceEnvironment) {
+  return { running: 'green', stopped: 'red', missing: 'gray', unknown: 'amber' }[slot.containerState];
+}
+
+export function healthTone(slot: ServiceEnvironment) {
+  if (slot.containerState !== 'running') return containerTone(slot);
+  return { healthy: 'green', unhealthy: 'red', degraded: 'amber', draining: 'amber', unknown: 'amber' }[slot.status];
 }

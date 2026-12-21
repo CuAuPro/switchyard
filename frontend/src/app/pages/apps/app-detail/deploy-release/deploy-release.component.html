@@ -1,7 +1,7 @@
 <dialog
   #releaseDialog
   class="release-dialog"
-  (close)="app.releaseSlot.set(null)"
+  (close)="closeRelease()"
   aria-labelledby="release-title"
 >
   @if (releaseSlot(); as selected) {
@@ -13,37 +13,33 @@
         <h2 id="release-title">Deploy to {{ slotLabel(selected.label) }}</h2>
         <p>This replaces the release on the selected slot.</p>
       </div>
+      @if (sourceLoading) { <p role="status">Loading current release…</p> }
       <label
         >Release label (optional)
         <input
           name="version"
           [(ngModel)]="release.version"
+          [disabled]="sourceLoading"
           maxlength="120"
-          placeholder="Uses the image reference when left blank"
+          [placeholder]="selected.runtimeKind === 'docker-compose' ? 'Uses a deployment timestamp when left blank' : 'Uses the image reference when left blank'"
       /></label>
       @if (selected.runtimeKind === "docker-compose") {
-        <label
-          >Compose YAML
-          <textarea
-            name="compose"
-            [(ngModel)]="release.yaml"
-            spellcheck="false"
-            rows="8"
-            required
-          ></textarea>
-        </label>
-        <label class="file-label"
-          >Or upload a Compose file
-          <input
-            type="file"
-            accept=".yml,.yaml"
-            (change)="uploadCompose($event)"
-        /></label>
+        <app-configuration-file-input
+          kind="compose"
+          label="Compose YAML"
+          [(value)]="release.yaml"
+          [(loading)]="composeLoading"
+          [context]="app.id() + ':' + selected.label"
+          [disabled]="sourceLoading || busy() || !!pending()"
+          [required]="true"
+          [rows]="8"
+        />
       } @else {
         <div class="fields">
           <label
             >Docker image
             <input
+              [disabled]="sourceLoading"
               name="img"
               [(ngModel)]="release.image"
               placeholder="ghcr.io/acme/orders:2.1"
@@ -52,6 +48,7 @@
           <label
             >Container HTTP port
             <input
+              [disabled]="sourceLoading"
               name="release-port"
               type="number"
               [(ngModel)]="release.port"
@@ -66,7 +63,7 @@
         ><button
           type="submit"
           class="primary"
-          [disabled]="busy() || !!pending()"
+          [disabled]="sourceLoading || busy() || !!pending() || composeLoading"
         >
           Deploy
         </button>

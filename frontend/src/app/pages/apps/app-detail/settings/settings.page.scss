@@ -135,3 +135,13 @@
   padding: 1rem;
   min-width: 0;
 }
+
+.network-settings {
+  display: grid;
+  gap: 0.55rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.network-settings button {
+  justify-self: start;
+}

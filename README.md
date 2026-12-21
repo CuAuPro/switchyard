@@ -40,7 +40,7 @@ curl -L https://raw.githubusercontent.com/CuAuPro/switchyard/master/caddy/Caddyf
 cp .env.example .env
 ```
 
-2. Set `JWT_SECRET` in `.env`. For production, replace `ROUTER_DOMAIN=localhost` with your deployment's base domain, for example `ROUTER_DOMAIN=apps.example.com`. This gives you `console.apps.example.com` and workload hostnames under `apps.example.com`. See the [environment variable reference](backend/README.md#environment-variable-reference) for optional settings.
+2. Set `JWT_SECRET` in `.env`. For production, replace `ROUTER_DOMAIN=localhost` with your deployment's base domain, for example `ROUTER_DOMAIN=apps.example.com`. This gives you `console.apps.example.com` and workload hostnames under `apps.example.com`. See the [complete environment variable reference](docs/environment.md) for optional settings.
 
 3. Use an image built from this version, then start the stack. Switchyard creates and migrates its database on startup.
 ```bash
@@ -48,7 +48,7 @@ docker compose up -d
 ```
 
 4. Open the console.
-- For local testing, open `http://console.localhost:8080`. In production, use `console.<ROUTER_DOMAIN>` with your configured scheme and port.
+- For local testing of the Docker stack, open `https://console.localhost` (trust Caddy’s local CA for localhost TLS). In production, use `console.<ROUTER_DOMAIN>` with your configured scheme and port.
 - Complete the first-run setup screen to create the initial admin account.
 
 ## Upgrading from an older installation
@@ -57,7 +57,7 @@ This version starts with an empty SQLite database on the `switchyard-data` volum
 
 ## Local Development
 
-Copy `.env.example` to `.env` and set `JWT_SECRET`. From the repository root, install the backend and frontend dependencies.
+For local development, use `.env.local` as a template for root `.env` and set `JWT_SECRET`. When updating an existing `.env`, preserve its secret. `.env.local` is never loaded automatically: all commands use `.env`. Keep all Switchyard settings in this root file; do not create `backend/.env`. The backend resolves the root file from its own location, so starting it from the root or `backend/` directory uses the same settings. Process environment variables take precedence. From the repository root, install the backend and frontend dependencies.
 
 ```bash
 pnpm --dir backend install
@@ -82,7 +82,8 @@ Open `http://localhost:4200`. The backend applies SQLite migrations when it star
 ## Compose Files
 - `docker-compose.yml`
   - Uses one prebuilt `switchyard` image that serves both API and console UI
-  - Exposes Caddy on `8080` (HTTP) and `443` (HTTPS). The host-development override maps the admin port `2019` to localhost.
+  - Loads Switchyard settings with `env_file: .env`, without an overriding `environment` block. Use `.env.example` values for Docker and `.env.local` values for host development; both are templates for the single active `.env` file
+  - Publishes only HTTPS on `443`. The development override additionally maps admin port `2019` to localhost. HTTP is disabled by default. To enable it, set `ROUTER_HTTP_PORT` in `.env` and include `-f docker-compose.http.yml` after the other Compose files. Without custom certificates, Caddy manages HTTPS certificates automatically; public domains must resolve to Caddy and allow access to port `443`.
 
 ## Build and Publish Images
 ```bash
@@ -98,7 +99,12 @@ Push:
 docker push cuaupro/switchyard:latest
 ```
 
-Set `SWITCHYARD_IMAGE` in `.env`, then restart compose.
+Compose uses `cuaupro/switchyard:latest`. Pull the image and recreate the application container to update:
+
+```bash
+docker compose pull switchyard
+docker compose up -d switchyard
+```
 
 ## Troubleshooting
 - If Caddy routes are stale, restart Switchyard with `docker compose restart switchyard`.

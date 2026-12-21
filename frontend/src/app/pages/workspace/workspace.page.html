@@ -44,17 +44,36 @@
   </div>
 </header>
 
-<main id="workspace" class="workspace" tabindex="-1">
+<div class="toast-stack" aria-label="Notifications">
   @if (actions.error()) {
-  <p class="notice danger" role="alert">
-    {{ actions.error() }}
-    <button class="inline" type="button" (click)="actions.error.set('')">
-      Dismiss
+  <div class="notice danger toast" role="alert">
+    <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+    <span class="toast-message">{{ actions.error() }}</span>
+    <button
+      class="toast-dismiss"
+      type="button"
+      aria-label="Dismiss error"
+      (click)="actions.error.set('')"
+    >
+      <i class="pi pi-times" aria-hidden="true"></i>
     </button>
-  </p>
+  </div>
   } @if (actions.feedback()) {
-  <p class="notice success" role="status">{{ actions.feedback() }}</p>
+  <div class="notice success toast" role="status">
+    <i class="pi pi-check-circle" aria-hidden="true"></i>
+    <span class="toast-message">{{ actions.feedback() }}</span>
+    <button
+      class="toast-dismiss"
+      type="button"
+      aria-label="Dismiss notification"
+      (click)="actions.feedback.set('')"
+    >
+      <i class="pi pi-times" aria-hidden="true"></i>
+    </button>
+  </div>
   }
+</div>
+<main id="workspace" class="workspace" tabindex="-1">
   <router-outlet />
   <dialog
     #confirmDialog

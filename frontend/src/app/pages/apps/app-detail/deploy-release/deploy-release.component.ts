@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   ViewChild,
   effect,
@@ -8,20 +9,22 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../../../core/services/api.service';
-import { ReleaseDraftsService } from '../../../../core/services/release-drafts.service';
-import { slotLabel } from '../../../workspace/app-display';
+import { ServiceEnvironment } from '../../../../core/models/service.model';
+import { canDeployToSlot, slotLabel } from '../../../workspace/app-display';
+import { ConfigurationFileInputComponent } from '../../../workspace/configuration-file-input.component';
 import { AppDetailState } from '../app-detail-state.service';
 
 @Component({
   selector: 'app-deploy-release',
-  imports: [FormsModule],
+  imports: [FormsModule, ConfigurationFileInputComponent],
   templateUrl: './deploy-release.component.html',
   styleUrl: './deploy-release.component.scss',
 })
 export class DeployReleaseComponent {
   readonly app = inject(AppDetailState);
   private readonly api = inject(ApiService);
-  private readonly releaseDrafts = inject(ReleaseDraftsService);
+  private sourceRequest = 0;
+  sourceLoading = false;
   readonly releaseSlot = this.app.releaseSlot;
   readonly busy = this.app.actions.busy;
   readonly error = this.app.actions.error;
@@ -29,46 +32,56 @@ export class DeployReleaseComponent {
   readonly slotLabel = slotLabel;
   @ViewChild('releaseDialog')
   private releaseDialog?: ElementRef<HTMLDialogElement>;
+  composeLoading = false;
   release = { version: '', image: '', yaml: '', port: null as number | null };
   constructor() {
-    effect(() => {
-      const id = this.app.id();
-      this.release = this.releaseDrafts.get(id) ?? {
-        version: '',
-        image: '',
-        yaml: '',
-        port: null,
-      };
-    });
+    inject(DestroyRef).onDestroy(() => this.sourceRequest++);
     effect(() => {
       const slot = this.releaseSlot();
-      if (slot) {
-        untracked(() => {
-          this.release.port = slot.appPort ?? 4000;
-        });
-        this.releaseDialog?.nativeElement.showModal();
-      } else this.releaseDialog?.nativeElement.close();
+      const id = this.app.id();
+      untracked(() => {
+        if (slot) {
+          void this.loadSource(slot, id);
+          this.releaseDialog?.nativeElement.showModal();
+        } else {
+          this.sourceRequest++;
+          this.sourceLoading = false;
+          this.releaseDialog?.nativeElement.close();
+        }
+      });
     });
   }
-  closeRelease() {
-    this.app.releaseSlot.set(null);
-  }
-  async uploadCompose(event: Event) {
-    const file = (event.target as HTMLInputElement).files?.[0];
-    if (!file) return;
-    if (file.size > 64 * 1024) {
-      this.error.set('Select a Compose file under 64 KB.');
-      return;
+  private async loadSource(slot: ServiceEnvironment, id: string) {
+    const request = ++this.sourceRequest;
+    this.release = { version: '', image: '', yaml: '', port: slot.appPort ?? 4000 };
+    this.sourceLoading = true;
+    try {
+      const source = await this.api.request<{ composeYaml: string | null; dockerImage: string | null; appPort: number | null }>(
+        `/services/${encodeURIComponent(id)}/environments/${encodeURIComponent(slot.label)}/release-source`,
+      );
+      if (request !== this.sourceRequest || this.app.id() !== id || this.releaseSlot()?.id !== slot.id) return;
+      this.release = { version: '', image: source.dockerImage ?? '', yaml: source.composeYaml ?? '', port: source.appPort ?? slot.appPort ?? 4000 };
+    } catch {
+      if (request === this.sourceRequest) this.error.set('Could not load the current release. Paste or upload its configuration to continue.');
+    } finally {
+      if (request === this.sourceRequest) this.sourceLoading = false;
     }
-    await this.app.actions.run(async () => {
-      this.release.yaml = await file.text();
-    });
+  }
+
+  closeRelease() {
+    this.sourceRequest++;
+    this.sourceLoading = false;
+    this.composeLoading = false;
+    this.app.releaseSlot.set(null);
   }
   async deploy() {
     const preview = this.releaseSlot();
-    if (!preview || preview.isActive) return;
+    if (!preview || !canDeployToSlot(preview) || this.composeLoading || this.sourceLoading) return;
+    if (preview.runtimeKind === 'docker-compose' && !this.release.yaml.trim()) {
+      this.error.set('Paste or upload Compose YAML.');
+      return;
+    }
     await this.app.actions.run(async () => {
-      this.releaseDrafts.remember(this.app.id(), this.release);
       await this.api.request(this.app.path() + '/deployments', 'POST', {
         environmentLabel: preview.label,
         version: this.release.version.trim() || undefined,

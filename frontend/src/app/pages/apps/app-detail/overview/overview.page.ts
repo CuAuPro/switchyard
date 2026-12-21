@@ -9,7 +9,11 @@ import { ApiService } from '../../../../core/services/api.service';
 import { ResourceTrendComponent } from '../../../../shared/components/resource-trend/resource-trend.component';
 import {
   bytes,
+  canDeployToSlot,
   cpuUsage,
+  containerLabel,
+  containerTone,
+  healthTone,
   healthLabel,
   memoryUsage,
   slotLabel,
@@ -33,8 +37,12 @@ export class AppOverviewPageComponent {
   readonly resourcesError = signal('');
   private resourcesLoadingFor = '';
   private resourcesRequest = 0;
+  readonly canDeployToSlot = canDeployToSlot;
   readonly slotLabel = slotLabel;
   readonly healthLabel = healthLabel;
+  readonly containerLabel = containerLabel;
+  readonly containerTone = containerTone;
+  readonly healthTone = healthTone;
   readonly cpuUsage = cpuUsage;
   readonly bytes = bytes;
   readonly memoryUsage = memoryUsage;

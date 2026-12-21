@@ -1,5 +1,10 @@
-export type EnvironmentStatus = 'unknown' | 'healthy' | 'degraded' | 'unhealthy' | 'draining';
-export type ContainerState = 'running' | 'stopped' | 'unknown';
+export type EnvironmentStatus =
+  | 'unknown'
+  | 'healthy'
+  | 'degraded'
+  | 'unhealthy'
+  | 'draining';
+export type ContainerState = 'running' | 'stopped' | 'missing' | 'unknown';
 export type UserRole = 'viewer' | 'operator' | 'admin';
 export type RuntimeKind = 'docker' | 'docker-compose';
 export type HealthCheckMode = 'endpoint' | 'container' | 'disabled';
@@ -24,6 +29,7 @@ export interface ServiceEnvironment {
     alias: string;
   }>;
   hostPort: number | null;
+  publishHostPorts?: boolean;
   appPort: number | null;
   envKeys?: string[];
   containerState: ContainerState;
@@ -58,6 +64,7 @@ export interface Service {
   description?: string | null;
   repositoryUrl?: string | null;
   healthCheckMode?: HealthCheckMode | null;
+  composeHasHealthcheck?: boolean;
   healthEndpoint?: string | null;
   registryHost?: string | null;
   registryPasswordSet?: boolean;

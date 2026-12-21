@@ -4,7 +4,3 @@
 {
 	admin {$CADDY_ADMIN}
 }
-
-:80 {
-	respond "Switchyard router is managing routes via Admin API." 200
-}

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { env } from '../config/env.js';
@@ -11,6 +12,7 @@ const ensureDomain = (value: string) => value.replace(/^\./, '') || 'localhost';
 const SLOT_A_LABEL = 'slot-a';
 const SLOT_B_LABEL = 'slot-b';
 const hasCustomTls = Boolean(env.caddyTlsCertFile && env.caddyTlsKeyFile);
+const useHttps = hasCustomTls || !env.routerHttpPort;
 const tlsDirective = hasCustomTls ? `  tls ${env.caddyTlsCertFile} ${env.caddyTlsKeyFile}\n` : '';
 
 const resolveProxyTarget = (environment: {
@@ -32,7 +34,7 @@ const buildHostBlock = (
   environment: { label: string; targetUrl: string; metadata: JsonValue | null },
   proxyTargetOverride?: string,
 ) => {
-  const siteLabel = host.startsWith('http://') || host.startsWith('https://') ? host : hasCustomTls ? `https://${host}` : `http://${host}`;
+  const siteLabel = host.startsWith('http://') || host.startsWith('https://') ? host : useHttps ? `https://${host}` : `http://${host}`;
   const proxyTarget = proxyTargetOverride ?? resolveProxyTarget(environment);
   return `${siteLabel} {
   encode gzip
@@ -55,7 +57,7 @@ const buildGlobalBlock = () => {
   }
   return `{
   admin ${adminAddress}
-${hasCustomTls ? '' : '  auto_https off\n'}
+${useHttps ? (env.routerHttpPort ? '' : '  auto_https disable_redirects\n') : '  auto_https off\n'}
 }
 `;
 };
@@ -67,9 +69,9 @@ export const publicHostSlug = (app: string, endpoint?: string) =>
   endpoint ? `${sanitizeHost(app)}--${sanitizeHost(endpoint)}` : sanitizeHost(app);
 
 export const publicUrl = (host: string) => {
-  const scheme = hasCustomTls ? 'https' : 'http';
-  const port = hasCustomTls ? 443 : env.routerHttpPort;
-  return `${scheme}://${host}${port !== (hasCustomTls ? 443 : 80) ? `:${port}` : ''}`;
+  const scheme = useHttps ? 'https' : 'http';
+  const port = useHttps ? 443 : env.routerHttpPort;
+  return `${scheme}://${host}${port && port !== (useHttps ? 443 : 80) ? `:${port}` : ''}`;
 };
 
 function slotRoutes(appName: string, slot: Slot, kind: PublicRoute['kind']) {
@@ -125,8 +127,8 @@ export const buildCaddyfileContents = async (override?: RouteOverride) => {
   }
 }
 `;
-    blocks.push(`http://${consoleHost} ${consoleHttpBlock}`);
-    if (hasCustomTls) {
+    if (env.routerHttpPort) blocks.push(`http://${consoleHost} ${consoleHttpBlock}`);
+    if (useHttps) {
       const consoleHttpsBlock = `{
   encode gzip
 ${tlsDirective}  @api path /api/* /ws
@@ -148,10 +150,10 @@ ${tlsDirective}  @api path /api/* /ws
   return `# Switchyard routes
 # Revision: ${revision}
 ${globalBlock}
-:80 {
+${env.routerHttpPort ? `:80 {
   respond "Switchyard Caddy router is running (${revision})" 200
 }
-
+` : ''}
 ${blocks.join('\n')}
 `;
 };
@@ -168,18 +170,31 @@ function enqueue<T>(action: () => Promise<T>) {
 
 async function pushConfig(override?: RouteOverride) {
   if (!env.caddyAdminUrl) throw new Error('Caddy is not configured.');
-  const adminEndpoint = `${env.caddyAdminUrl.replace(/\/$/, '')}/load?adapter=caddyfile`;
+  const adminBase = env.caddyAdminUrl.replace(/\/$/, '');
+  const adminEndpoint = `${adminBase}/load`;
   const contents = await buildCaddyfileContents(override);
-  const revision = /^# Revision: (.+)$/m.exec(contents)?.[1];
-  const response = await fetch(adminEndpoint, {
+  // Caddy discards Caddyfile comments. Confirm the actual adapted JSON rather
+  // than depending on a revision marker in an optional HTTP response route.
+  const adapted = await fetch(`${adminBase}/adapt`, {
     method: 'POST',
     signal: AbortSignal.timeout(4000),
     headers: { 'Content-Type': 'text/caddyfile' },
     body: contents,
   });
+  if (!adapted.ok) throw new Error(`Caddy rejected configuration adaptation (HTTP ${adapted.status}).`);
+  const { result: requested } = await adapted.json() as { result?: unknown };
+  if (!requested || typeof requested !== 'object' || Array.isArray(requested)) {
+    throw new Error('Caddy returned an invalid adapted configuration.');
+  }
+  const response = await fetch(adminEndpoint, {
+    method: 'POST',
+    signal: AbortSignal.timeout(4000),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(requested),
+  });
   if (!response.ok) throw new Error(`Caddy rejected the configuration (HTTP ${response.status}).`);
-  const current = await fetch(new URL('/config/apps/http/servers', adminEndpoint), { signal: AbortSignal.timeout(4000) });
-  if (!revision || !current.ok || !(await current.text()).includes(revision)) {
+  const current = await fetch(`${adminBase}/config/`, { signal: AbortSignal.timeout(4000) });
+  if (!current.ok || !isDeepStrictEqual(await current.json(), requested)) {
     throw new Error('Caddy could not confirm the requested configuration.');
   }
   state = 'ready';

@@ -14,8 +14,9 @@ sample-app/dist
 coverage
 
 .env
-backend/.env
-frontend/.env
+.env.*
+**/.env
+**/.env.*
 
 caddy/Caddyfile
 caddy/config

@@ -1,29 +1,14 @@
 
 services:
   switchyard:
-    image: ${SWITCHYARD_IMAGE:-cuaupro/switchyard:latest}
+    image: cuaupro/switchyard:latest
     restart: unless-stopped
     depends_on:
       - caddy
     volumes:
       - switchyard-data:/app/.switchyard/data
       - /var/run/docker.sock:/var/run/docker.sock
-    environment:
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
-      ROUTER_DOMAIN: ${ROUTER_DOMAIN:-localhost}
-      ROUTER_CONSOLE_SUBDOMAIN: ${ROUTER_CONSOLE_SUBDOMAIN:-console}
-      ROUTER_HTTP_PORT: ${ROUTER_HTTP_PORT:-8080}
-      CONSOLE_TARGET_ORIGIN: http://switchyard:4201
-      CONSOLE_API_TARGET_ORIGIN: http://switchyard:4201
-      CADDY_ADMIN_URL: http://caddy:2019
-      CADDY_TLS_CERT_FILE: ${CADDY_TLS_CERT_FILE:-}
-      CADDY_TLS_KEY_FILE: ${CADDY_TLS_KEY_FILE:-}
-      ROUTER_TARGET_HOST: ${ROUTER_TARGET_HOST:-http://localhost}
-      DOCKER_NETWORK: ${DOCKER_NETWORK:-switchyard-net}
-      HEALTH_CHECK_INTERVAL_MS: ${HEALTH_CHECK_INTERVAL_MS:-30000}
-      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
-      PORT_RANGE_START: ${PORT_RANGE_START:-4100}
-      PORT_RANGE_END: ${PORT_RANGE_END:-4700}
+    env_file: .env
     networks:
       - switchyard-net
 
@@ -45,7 +30,6 @@ services:
       - ./caddy/config:/config
       - ./caddy/data:/data
     ports:
-      - "${ROUTER_HTTP_PORT:-8080}:80"
       - "443:443"
     networks:
       - switchyard-net

@@ -7,7 +7,7 @@ const normalizeServiceName = (value: string) =>
   value
     .trim()
     .toLowerCase()
-    .replace(/đ/g, 'd')
+    .replace(/Ä‘/g, 'd')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
@@ -102,6 +102,7 @@ const environmentConfigSchema = z
     composeYaml: composeYamlField.optional(),
     composeProjectName: composeProjectNameField.optional(),
     appPort: z.number().int().min(1).max(65535).optional(),
+    publishHostPorts: z.boolean().optional(),
     envVars: envVarsField.optional(),
   })
   .superRefine((env, ctx) => {
@@ -236,6 +237,7 @@ export const updateServiceSchema = registry.register(
       environments: z.array(z.object({
         label: z.string(),
         appPort: z.number().int().min(1).max(65535).optional(),
+        publishHostPorts: z.boolean().optional(),
         envVars: envVarsField.optional(),
         removeEnvVars: z.array(z.string()).optional(),
       })).optional(),
@@ -317,5 +319,17 @@ export const setupInitializationSchema = registry.register(
         email: 'admin@switchyard.dev',
         password: 'Switchyard!123',
       },
+    }),
+);
+
+export const stopEnvironmentSchema = registry.register(
+  'StopEnvironmentRequest',
+  z
+    .object({
+      confirmProductionStop: z.boolean().optional(),
+    })
+    .openapi({
+      description:
+        'Stopping the production slot requires explicit confirmation of the traffic interruption.',
     }),
 );

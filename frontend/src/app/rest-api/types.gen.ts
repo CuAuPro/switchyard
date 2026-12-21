@@ -27,9 +27,10 @@ export type ServiceEnvironment = {
     lastLatencyMs?: number | null;
     lastCheckAt?: string | null;
     hostPort?: number | null;
+    publishHostPorts?: boolean;
     appPort?: number | null;
     envKeys: Array<string>;
-    containerState?: 'running' | 'stopped' | 'unknown' | null;
+    containerState?: 'running' | 'stopped' | 'missing' | 'unknown' | null;
     containerName?: string | null;
 };
 
@@ -62,6 +63,7 @@ export type Service = {
     description?: string | null;
     repositoryUrl?: string | null;
     healthCheckMode?: 'endpoint' | 'container' | 'disabled';
+    composeHasHealthcheck?: boolean;
     healthEndpoint?: string | null;
     registryHost?: string | null;
     registryPasswordSet?: boolean;
@@ -163,6 +165,7 @@ export type CreateServiceRequest = {
         composeYaml?: string;
         composeProjectName?: string;
         appPort?: number;
+        publishHostPorts?: boolean;
         envVars?: {
             [key: string]: string;
         };
@@ -184,6 +187,7 @@ export type UpdateServiceRequest = {
     environments?: Array<{
         label: string;
         appPort?: number;
+        publishHostPorts?: boolean;
         envVars?: {
             [key: string]: string;
         };
@@ -227,6 +231,13 @@ export type SetupInitializationRequest = {
     name: string;
     email: string;
     password: string;
+};
+
+/**
+ * Stopping the production slot requires explicit confirmation of the traffic interruption.
+ */
+export type StopEnvironmentRequest = {
+    confirmProductionStop?: boolean;
 };
 
 export type LoginResponse = {
@@ -483,7 +494,7 @@ export type PostApiServicesByServiceIdEnvironmentsByLabelStartResponses = {
 export type PostApiServicesByServiceIdEnvironmentsByLabelStartResponse = PostApiServicesByServiceIdEnvironmentsByLabelStartResponses[keyof PostApiServicesByServiceIdEnvironmentsByLabelStartResponses];
 
 export type PostApiServicesByServiceIdEnvironmentsByLabelStopData = {
-    body?: never;
+    body?: StopEnvironmentRequest;
     path: {
         serviceId: string;
         label: string;
@@ -676,3 +687,26 @@ export type GetApiServicesByServiceIdResourcesResponses = {
 };
 
 export type GetApiServicesByServiceIdResourcesResponse = GetApiServicesByServiceIdResourcesResponses[keyof GetApiServicesByServiceIdResourcesResponses];
+
+export type GetApiServicesByServiceIdEnvironmentsByLabelReleaseSourceData = {
+    body?: never;
+    path: {
+        serviceId: string;
+        label: string;
+    };
+    query?: never;
+    url: '/api/services/{serviceId}/environments/{label}/release-source';
+};
+
+export type GetApiServicesByServiceIdEnvironmentsByLabelReleaseSourceResponses = {
+    /**
+     * Current slot release source for deployment editing; admin/operator only. Not cached.
+     */
+    200: {
+        composeYaml: string | null;
+        dockerImage: string | null;
+        appPort: number | null;
+    };
+};
+
+export type GetApiServicesByServiceIdEnvironmentsByLabelReleaseSourceResponse = GetApiServicesByServiceIdEnvironmentsByLabelReleaseSourceResponses[keyof GetApiServicesByServiceIdEnvironmentsByLabelReleaseSourceResponses];

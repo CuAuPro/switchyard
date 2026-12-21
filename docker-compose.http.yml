@@ -1,0 +1,6 @@
+# Opt in to plain HTTP with an explicit ROUTER_HTTP_PORT in root .env.
+# docker compose -f docker-compose.yml -f docker-compose.http.yml up -d
+services:
+  caddy:
+    ports:
+      - "${ROUTER_HTTP_PORT:?Set ROUTER_HTTP_PORT to enable HTTP}:80"

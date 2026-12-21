@@ -74,3 +74,37 @@ When backend API schemas change:
 - `Slot A` and `Slot B` are stable slot identities.
 - New apps start Slot A as production and Slot B as staging. Routing traffic to the other slot swaps their roles.
 - The Apps workspace exposes Overview, History, Logs, and Settings. System metrics live on a separate page.
+
+## Application environment variables
+
+In **New app → Advanced settings** and **App settings → Environment variables**, use the **Paste / Upload file** switch. Paste a complete `.env` file, or drop it into the upload area or browse for it. A loaded file shows its filename and variable count; choose **Review & edit** to inspect the text. Switching modes preserves the draft. Uploading reads the file locally into the editable field; review it before submitting the form. In existing apps, choose a stopped slot before editing or importing values. Saving updates that slot's variables; omitted keys remain unchanged until explicitly removed.
+
+The parser supports blank lines, full-line and inline `#` comments, whitespace around `=`, optional `export`, single/double/backtick quotes, and quoted multiline values. Quoted values preserve `#` and `=`; double-quoted `\n` and `\r` become line breaks and carriage returns. Dollar signs stay literal, with no variable interpolation or shell evaluation. Duplicate keys use the last value. Empty assignments are supported.
+
+Uploads are limited to 64 KB. Invalid entries report their line number without displaying the value, and an invalid upload leaves the editable text unchanged. Neither selecting a file nor parsing it starts a deployment.
+
+## Compose YAML input
+
+**New app** (Compose mode) and **Deploy release** use the same **Paste / Upload file** control as environment variables. Paste YAML directly, or drop/browse for a `.yml` or `.yaml` file up to 64 KB. The loaded-file card shows its name, size, and line count; **Review & edit** opens the unchanged text, including comments and formatting. Switching modes preserves the draft. Uploading does not submit or deploy it; the backend validates Compose when the form is submitted.
+
+## Slot lifecycle actions
+
+Stopping production is available under **Slot actions → Stop slot**. It first shows the normal slot confirmation, then a separate danger warning. Only the second confirmation sends the explicit production-stop acknowledgement. The action stops the container without switching Caddy's production route. **Start slot** is available for a stopped production slot. Automatic failover, when enabled, may subsequently move traffic to healthy staging.
+
+Container state distinguishes **Stopped**, **Not present**, and **Runtime unreachable**. After removal, the slot keeps its saved release but shows **Not present**, hides container removal/log actions, and offers **Recreate container**. Docker inspection failures are shown as unreachable rather than absent. Variables can be edited while a container is stopped or absent.
+
+## Host port publishing
+
+Docker image apps default to **Publish host ports: off**. Switchyard creates their containers on its shared Docker network without a Docker `-p` mapping. Caddy reaches the container's internal HTTP port directly; two slots can use the same internal port.
+
+Enable **New app → Advanced settings → Publish host ports** only when direct VM-port access is needed. After creation, use **App settings → Slot settings → Publish host ports** to configure each image slot independently. Saving the setting does not modify a running container; recreate or redeploy that slot to apply it. The page shows a notice when an existing container still has an old host-port mapping. Enabled mappings bind on the VM's network interfaces, using Switchyard's allocated host port.
+
+Compose workloads continue using their shared network and do not publish host ports. Private image workloads require Switchyard's `DOCKER_NETWORK` to be configured. This setting does not change the ports used by Caddy itself.
+
+## Compose healthcheck selector
+
+When Compose YAML contains an enabled `healthcheck`, the health-check dropdown in **New app** and **App settings** shows **Docker health check** and is disabled. A short note identifies Compose as the source. Checks disabled with `disable: true` or `test: [NONE]` do not lock the control. Editing or removing the check updates the New app control immediately; saved app settings use a detection flag from the stored Compose configuration. This is a UI selection rule; it does not change the health-check execution engine.
+
+## Notifications
+
+Workspace errors and success messages appear at the bottom right of the visible screen and stay in place while scrolling. Both can be dismissed. Long messages scroll inside the notification rather than extending the page, and the notification area adapts to narrow screens.

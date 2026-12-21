@@ -29,13 +29,18 @@
       <div class="fields">
         <label
           >Health check
-          <select name="health" [(ngModel)]="settings.healthMode">
+          <select
+            name="health"
+            [ngModel]="healthMode"
+            (ngModelChange)="settings.healthMode = $event"
+            [disabled]="composeHasHealthcheck"
+          >
             <option value="container">Docker health check</option>
             <option value="endpoint">HTTP endpoint</option>
             <option value="disabled">Disabled</option>
           </select></label
         >
-        @if (settings.healthMode === 'endpoint') {
+        @if (healthMode === 'endpoint') {
         <label
           >Health path
           <input
@@ -46,19 +51,21 @@
         /></label>
         }
       </div>
+      @if (composeHasHealthcheck) {
+      <small>Health check defined in Compose YAML.</small> }
       <label class="failover-option">
         <input
           type="checkbox"
           name="failover"
           [(ngModel)]="settings.autoFailover"
-          [disabled]="settings.healthMode === 'disabled'"
+          [disabled]="healthMode === 'disabled'"
           aria-describedby="failover-help"
         />
         <span
           ><strong>Automatic failover</strong
           ><small id="failover-help"
-            >{{ settings.healthMode === 'disabled' ? 'Enable health checks to
-            use automatic failover.' : 'Route traffic to healthy staging after
+            >{{ healthMode === 'disabled' ? 'Enable health checks to use
+            automatic failover.' : 'Route traffic to healthy staging after
             repeated production failures.' }}</small
           ></span
         >
@@ -125,8 +132,10 @@
   >
     <section class="settings-section">
       <div>
-        <h3 id="variables-title">Environment variables</h3>
-        <p class="subdued">Manage values for each slot.</p>
+        <h3 id="variables-title">Slot settings</h3>
+        <p class="subdued">
+          Manage networking and environment variables for each slot.
+        </p>
       </div>
       <fieldset class="slot-picker">
         <legend>Slot</legend>
@@ -140,7 +149,7 @@
             name="settings-slot"
             [value]="slot.label"
             [(ngModel)]="slotSettings.slot"
-            (ngModelChange)="slotSettings.remove = []"
+            (ngModelChange)="selectSlot($event)"
           />
           <span
             ><strong>{{ slotLabel(slot.label) }}</strong
@@ -149,7 +158,42 @@
         </label>
         }
       </fieldset>
-      @if (settingsSlot(); as slot) { @if (slot.containerState === 'running') {
+      @if (settingsSlot(); as slot) { @if (slot.runtimeKind !==
+      'docker-compose') {
+      <div class="network-settings">
+        <label class="failover-option">
+          <input
+            type="checkbox"
+            role="switch"
+            name="publish-host-ports"
+            [(ngModel)]="slotSettings.publishHostPorts"
+            [disabled]="busy() || !!pending()"
+          />
+          <span
+            ><strong>Publish host ports</strong
+            ><small
+              >Expose this image slot on the VM's network interfaces. Leave
+              disabled for access through Caddy only.</small
+            ></span
+          >
+        </label>
+        <small>Changes apply when the slot is recreated or redeployed.</small>
+        @if (!slotSettings.publishHostPorts && slot.hostPort &&
+        slot.containerState !== 'missing') {
+        <small class="notice warning"
+          >The existing container still has a mapping for host port {{
+          slot.hostPort }}. Recreate it to remove that mapping.</small
+        >
+        }
+        <button
+          type="button"
+          [disabled]="busy() || !!pending()"
+          (click)="saveNetworking()"
+        >
+          Save port setting
+        </button>
+      </div>
+      } @if (slot.containerState === 'running') {
       <p class="notice warning">
         Stop {{ slotLabel(slot.label) }} before changing its variables.
       </p>
@@ -175,21 +219,16 @@
           }
         </ul>
       </div>
-      <label
-        >Add or replace values
-        <textarea
-          name="variables"
-          [(ngModel)]="slotSettings.variables"
-          rows="7"
-          placeholder="LOG_LEVEL=info&#10;API_URL=https://api.example.com"
-          spellcheck="false"
-          [disabled]="slot.containerState === 'running'"
-          aria-describedby="variables-help"
-        ></textarea>
-      </label>
+      <app-configuration-file-input
+        label="Add or replace values"
+        [(value)]="slotSettings.variables"
+        [(loading)]="variablesLoading"
+        [context]="app.id + ':' + slot.label"
+        [rows]="7"
+        [disabled]="busy() || !!pending() || (slot.containerState !== 'stopped' && slot.containerState !== 'missing')"
+      />
       <small id="variables-help"
-        >Enter one KEY=value per line. Existing values stay saved until you
-        replace or remove them.</small
+        >Existing values stay saved until you replace or remove them.</small
       >
       }
     </section>
@@ -197,7 +236,7 @@
       <button
         type="submit"
         class="primary"
-        [disabled]="busy() || !!pending() || settingsSlot()?.containerState !== 'stopped'"
+        [disabled]="busy() || variablesLoading || !!pending() || (settingsSlot()?.containerState !== 'stopped' && settingsSlot()?.containerState !== 'missing')"
       >
         Save variables
       </button>

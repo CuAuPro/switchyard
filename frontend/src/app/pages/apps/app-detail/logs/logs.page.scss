@@ -8,13 +8,18 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
 }
 .log-output {
-  min-height: 16rem;
-  max-height: 62vh;
-  overflow: auto;
+  block-size: min(52dvh, 36rem);
   padding: 0.8rem;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 0.55rem;
+}
+.log-notice {
+  max-block-size: 8rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  white-space: pre-wrap;
 }
 .log-line {
   display: grid;

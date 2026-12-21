@@ -23,36 +23,9 @@ Switchyard backend is an Express API that manages slot-based deployments, contai
 
 ## Environment Variable Reference
 
-Copy the root `.env.example` to `.env` and set `JWT_SECRET`. Set `ROUTER_DOMAIN` to your base domain for production. The template uses `localhost` for local testing.
+See the [complete environment reference](../docs/environment.md) for all variables, defaults, Docker and host-development settings, HTTP opt-in, TLS, and the difference between public domains and internal target addresses.
 
-The backend listens on port `4201`. Switchyard stores its SQLite database at `.switchyard/data/switchyard.db` under the backend working directory. Compose mounts the `switchyard-data` volume there and uses `http://switchyard:4201` for console and API traffic and `http://caddy:2019` for the Caddy admin API.
-
-### Optional settings in Compose
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `ROUTER_CONSOLE_SUBDOMAIN` | `console` | Console hostname prefix. |
-| `ROUTER_HTTP_PORT` | `8080` | Public HTTP port for the bundled router and generated links. |
-| `ROUTER_TARGET_HOST` | `http://localhost` | Fallback origin for published workload ports. Set it to an address reachable from the process or container making the request. `ROUTER_DOMAIN` controls public hostnames. |
-| `CADDY_TLS_CERT_FILE`, `CADDY_TLS_KEY_FILE` | Unset | Set both to enable custom TLS for generated routes. Paths must be accessible inside Caddy. |
-| `DOCKER_NETWORK` | `switchyard-net` | Shared Docker network for Switchyard, Caddy, and managed workloads. |
-| `HEALTH_CHECK_INTERVAL_MS` | `30000` | Health polling interval in milliseconds. |
-| `JWT_EXPIRES_IN` | `1h` | Login token lifetime. |
-| `PORT_RANGE_START` | `4100` | First host port considered for slot allocation. |
-| `PORT_RANGE_END` | `4700` | Last host port considered for slot allocation. |
-| `SWITCHYARD_IMAGE` | `cuaupro/switchyard:latest` | Combined backend and console image. |
-
-### Additional backend settings
-
-Set these in the backend process environment for direct runs, or in a Compose override file for container runs.
-
-| Variable | Backend default | Description |
-| --- | --- | --- |
-| `CADDY_ADMIN_URL` | Unset | Caddy admin API endpoint. Required to push routes. |
-| `CONSOLE_TARGET_ORIGIN` | `http://frontend:80` | Console UI upstream as seen from Caddy. |
-| `CONSOLE_API_TARGET_ORIGIN` | `http://backend:4201` | Console API and WebSocket upstream as seen from Caddy when `DOCKER_NETWORK` is set. |
-| `HEALTH_USE_CONTAINER_TARGETS` | Enabled when `DOCKER_NETWORK` is set | Prefer Docker DNS targets for health checks. |
-| `ENABLE_API_DOCS` | `false` | Enables `/docs` and `/swagger.json`. |
+All runs use root `.env`. `.env.example` and `.env.local` are commented templates, never automatically loaded. Production uses built-in Docker defaults for Caddy admin and both console upstreams; local development overrides those addresses.
 
 ## Local Run
 ```bash
@@ -61,13 +34,12 @@ pnpm install
 pnpm run dev
 ```
 
-To test routing with Caddy, run `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d caddy` from the repository root. Set these values in the backend process environment before starting the backend. Use the same `DOCKER_NETWORK` name as the Compose stack and use origins Caddy can reach on your host.
+To test routing with Caddy, run `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d caddy` from the repository root. The `.env.local` template contains these values; copy/adapt them into root `.env` before starting the backend. The shared network defaults to `switchyard-net`. Use origins Caddy can reach on your host.
 
 ```env
 CADDY_ADMIN_URL=http://localhost:2019
 CONSOLE_TARGET_ORIGIN=http://host.docker.internal:4200
 CONSOLE_API_TARGET_ORIGIN=http://host.docker.internal:4201
-DOCKER_NETWORK=switchyard-net
 HEALTH_USE_CONTAINER_TARGETS=false
 ```
 
@@ -86,8 +58,7 @@ The combined image includes the compiled backend, SQL migrations, production dep
 For host Docker control from the backend container, mount:
 - `/var/run/docker.sock:/var/run/docker.sock`
 
-And set:
-- `DOCKER_NETWORK=<your-network>`
+Compose and the backend use `switchyard-net` by default. Set `DOCKER_NETWORK` in root `.env` only to use a different shared network.
 
 ## Routing Behavior
 Generated Caddy routes include:
@@ -112,3 +83,21 @@ Compose apps with multiple HTTP services use `<app>--<service>.<domain>` so diff
 - `src/lib/caddyfile.ts` - Caddy config generation and push
 - `src/lib/docker.ts` - Docker command wrapper
 - `src/openapi/*` - schema + OpenAPI generation
+
+## Slot stop and removal
+
+`POST /api/services/{serviceId}/environments/{label}/stop` accepts an optional JSON body. When the slot is production, `{ "confirmProductionStop": true }` is required; otherwise the request is rejected before Docker is called. Stopping does not move the production route. Removing the active slot remains blocked until traffic moves elsewhere.
+
+The API reports `containerState` as `running`, `stopped`, `missing`, or `unknown`. Removal records `missing` while retaining the saved release for recreation through the start action. Runtime inspection preserves the distinction between an absent container and an unavailable Docker daemon.
+
+## Workload port publishing
+
+Image containers no longer publish a VM host port by default. Each slot stores `publishHostPorts` in environment metadata, defaulting to `false` when absent. Set it in an app registration environment or update it with `PATCH /api/services/{serviceId}` and `environments: [{ label: "slot-a", publishHostPorts: true }]` to opt in. Only image slots support enabling this setting.
+
+When disabled, no host port is allocated for new runtimes and `docker run` omits `-p`. Caddy and health checks use the shared Docker network. When enabled, image slots receive allocated host ports and `-p hostPort:containerPort` mappings on the VM interfaces.
+
+A saved setting is applied on the next slot recreation/redeployment. Existing containers retain their current bindings until then; their recorded `hostPort` remains visible in the API until replacement. Disabling publishing on older deployments does not silently restart production containers. Compose workloads remain network-only and do not allocate host ports.
+
+Deploy is available for a production slot after its container is stopped. The backend verifies the live Docker state before accepting that deployment; running or unreachable production runtimes remain blocked. Deploying restarts that slot with the new release while retaining the production route, so it serves production traffic as soon as it starts. The other slot is unchanged. Normal staging deployment and promotion remain available for updates without planned downtime.
+
+The Deploy dialog loads the selected slot's current Compose source (or image) from `GET /api/services/{serviceId}/environments/{label}/release-source`. This endpoint requires admin/operator permissions and uses `Cache-Control: no-store`; source YAML is not added to general service/history responses. Each dialog opening reloads that slot's source, while edits remain intact until the dialog closes. The optional release label starts empty for the new deployment.

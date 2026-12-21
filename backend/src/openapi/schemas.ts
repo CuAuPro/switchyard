@@ -29,9 +29,10 @@ export const ServiceEnvironmentSchema = registry.register(
       lastLatencyMs: z.number().int().nullable().optional(),
       lastCheckAt: z.string().nullable().optional(),
       hostPort: z.number().int().nullable().optional(),
+      publishHostPorts: z.boolean().optional(),
       appPort: z.number().int().nullable().optional(),
       envKeys: z.array(z.string()),
-      containerState: z.enum(['running', 'stopped', 'unknown']).nullable().optional(),
+      containerState: z.enum(['running', 'stopped', 'missing', 'unknown']).nullable().optional(),
       containerName: z.string().nullable().optional(),
     })
     .openapi({
@@ -112,6 +113,7 @@ export const ServiceSchema = registry.register(
       description: z.string().nullable().optional(),
       repositoryUrl: z.string().nullable().optional(),
       healthCheckMode: z.enum(['endpoint', 'container', 'disabled']).optional(),
+      composeHasHealthcheck: z.boolean().optional(),
       healthEndpoint: z.string().nullable().optional(),
       registryHost: z.string().nullable().optional(),
       registryPasswordSet: z.boolean().optional(),

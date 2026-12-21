@@ -68,9 +68,9 @@
   </button>
 </div>
 @if (logError()) {
-<p class="notice warning" role="alert">{{ logError() }}</p>
+<p class="notice warning log-notice" role="alert" tabindex="0">{{ logError() }}</p>
 }
-<div #logOutput class="log-output" aria-label="Log lines" tabindex="0">
+<div #logOutput class="log-output scroll-panel" role="region" aria-label="Log lines" tabindex="0">
   @for (line of visibleLines(); track $index) {
   <div class="log-line" [class.log-error]="line.error">
     <time [attr.datetime]="line.timestamp"

@@ -1,10 +1,11 @@
 import type { JsonObject, JsonValue } from '../db/models.js';
 
-export type ContainerState = 'running' | 'stopped';
+export type ContainerState = 'running' | 'stopped' | 'missing';
 export type RuntimeKind = 'docker' | 'docker-compose';
 
 export type EnvironmentMetadata = {
   hostPort?: number;
+  publishHostPorts?: boolean;
   appPort?: number;
   containerState?: ContainerState;
   containerName?: string;
@@ -28,7 +29,7 @@ export const parseEnvironmentMetadata = (
   const hostPort = typeof value?.hostPort === 'number' ? value.hostPort : undefined;
   const appPort = typeof value?.appPort === 'number' ? value.appPort : undefined;
   const containerState =
-    value?.containerState === 'running' || value?.containerState === 'stopped'
+    value?.containerState === 'running' || value?.containerState === 'stopped' || value?.containerState === 'missing'
       ? value.containerState
       : undefined;
   const containerName = typeof value?.containerName === 'string' ? value.containerName : undefined;
@@ -66,6 +67,7 @@ export const parseEnvironmentMetadata = (
   }
   return {
     hostPort,
+    publishHostPorts: value?.publishHostPorts === true,
     appPort,
     containerState,
     containerName,

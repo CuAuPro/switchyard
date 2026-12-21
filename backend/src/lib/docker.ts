@@ -5,6 +5,7 @@ import { promisify } from 'util';
 import { spawn, type ChildProcessByStdio } from 'child_process';
 import type { Readable } from 'stream';
 import YAML from 'yaml';
+import { materializeComposeEnvironment, literalComposeVariables } from './composeEnv.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -17,7 +18,7 @@ export type DockerRegistryAuth = {
 export type DockerRunOptions = {
   name: string;
   image: string;
-  hostPort: number;
+  hostPort?: number;
   containerPort: number;
   env?: Record<string, string>;
   network?: string;
@@ -84,14 +85,16 @@ const resolveComposeFile = async (composeFile: string) => {
 const ensureManagedComposeFile = async ({
   projectName,
   composeYaml,
+  env,
 }: {
   projectName: string;
   composeYaml: string;
+  env?: Record<string, string>;
 }) => {
   const composeRoot = path.resolve(process.cwd(), '.switchyard', 'compose-projects');
   await mkdir(composeRoot, { recursive: true });
   const composePath = path.join(composeRoot, `${projectName}.compose.yml`);
-  await writeFile(composePath, composeYaml, { encoding: 'utf8', mode: 0o600 });
+  await writeFile(composePath, materializeComposeEnvironment(composeYaml, env), { encoding: 'utf8', mode: 0o600 });
   return composePath;
 };
 
@@ -99,9 +102,10 @@ export const ensureComposeSourceFile = async ({
   composeFile,
   composeYaml,
   projectName,
-}: Pick<DockerComposeOptions, 'composeFile' | 'composeYaml' | 'projectName'>) => {
+  env,
+}: Pick<DockerComposeOptions, 'composeFile' | 'composeYaml' | 'projectName' | 'env'>) => {
   if (composeYaml) {
-    return ensureManagedComposeFile({ projectName, composeYaml });
+    return ensureManagedComposeFile({ projectName, composeYaml, env });
   }
   if (composeFile) {
     return resolveComposeFile(composeFile);
@@ -163,7 +167,7 @@ const ensureComposeOverrideFile = async ({
   env,
   network,
 }: DockerComposeOptions) => {
-  const resolvedComposeFile = await ensureComposeSourceFile({ composeFile, composeYaml, projectName });
+  const resolvedComposeFile = await ensureComposeSourceFile({ composeFile, composeYaml, projectName, env });
   const overrideRoot = path.resolve(process.cwd(), '.switchyard', 'compose-overrides');
   await mkdir(overrideRoot, { recursive: true });
   const overridePath = path.join(overrideRoot, `${projectName}.override.yml`);
@@ -176,7 +180,7 @@ const ensureComposeOverrideFile = async ({
         environment:
           env && Object.keys(env).length > 0
             ? {
-                ...env,
+                ...literalComposeVariables(env),
                 PORT: `${route.port}`,
                 APP_PORT: `${route.port}`,
               }
@@ -267,6 +271,17 @@ export async function resolveReleaseImage(image: string, registryAuth?: DockerRe
   return localTag;
 }
 
+export const buildDockerRunArgs = ({ name, image, hostPort, containerPort, env = {}, network }: DockerRunOptions): string[] => {
+  if (!hostPort && !network) {
+    throw new Error('Private containers require a shared Docker network.');
+  }
+  const args = ['run', '-d', '--name', name, '--restart', 'unless-stopped'];
+  if (hostPort) args.push('-p', `${hostPort}:${containerPort}`);
+  if (network) args.push('--network', network);
+  args.push(...Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]), image);
+  return args;
+};
+
 export const ensureDockerContainer = async ({
   name,
   image,
@@ -280,15 +295,8 @@ export const ensureDockerContainer = async ({
   const resolvedImage = preparedImage || image.startsWith('switchyard-local:')
     ? image
     : await resolveReleaseImage(image, registryAuth);
+  const args = buildDockerRunArgs({ name, image: resolvedImage, hostPort, containerPort, env, network });
   await removeDockerContainer(name).catch(() => undefined);
-
-  const envArgs = Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]);
-
-  const args = ['run', '-d', '--name', name, '--restart', 'unless-stopped', '-p', `${hostPort}:${containerPort}`];
-  if (network) {
-    args.push('--network', network);
-  }
-  args.push(...envArgs, resolvedImage);
   await execFileAsync('docker', args).catch(() => {
     throw new Error('Docker could not start the container. Check the image and port configuration.');
   });

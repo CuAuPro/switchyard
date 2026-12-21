@@ -12,6 +12,7 @@ import {
   retryDeployment,
   listServices,
   getServiceDetails,
+  getSlotReleaseSource,
   previewService,
   removeEnvironment,
   registerService,
@@ -20,7 +21,7 @@ import {
   switchEnvironment,
   updateServiceConfig,
 } from '../services/serviceRegistry.js';
-import { createServiceSchema, deploySchema, switchSchema, updateServiceSchema } from '../utils/validators.js';
+import { createServiceSchema, deploySchema, switchSchema, stopEnvironmentSchema, updateServiceSchema } from '../utils/validators.js';
 
 const ensureServiceId = (value: string | string[] | undefined) => {
   if (typeof value !== 'string') {
@@ -52,6 +53,11 @@ export const getServices = async (_req: Request, res: Response) => {
 
 export const getService = async (req: Request, res: Response) => {
   res.json(await getServiceDetails(ensureServiceId(req.params.serviceId)));
+};
+
+export const getReleaseSource = (req: AuthenticatedRequest, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(getSlotReleaseSource(ensureServiceId(req.params.serviceId), ensureLabel(req.params.label), req.user!));
 };
 
 export const preflightService = async (req: Request, res: Response) => {
@@ -110,7 +116,9 @@ export const startEnv = async (req: AuthenticatedRequest, res: Response) => {
 export const stopEnv = async (req: AuthenticatedRequest, res: Response) => {
   const serviceId = ensureServiceId(req.params.serviceId);
   const label = ensureLabel(req.params.label);
-  const service = await stopEnvironment({ serviceId, environmentLabel: label }, req.user!);
+  const parsed = stopEnvironmentSchema.safeParse(req.body ?? {});
+  if (!parsed.success) throw new HttpError(400, 'Invalid production-stop confirmation.');
+  const service = await stopEnvironment({ serviceId, environmentLabel: label, ...parsed.data }, req.user!);
   res.json(service);
 };
 

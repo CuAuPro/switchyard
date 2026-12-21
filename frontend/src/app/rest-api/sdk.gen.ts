@@ -2,7 +2,7 @@
 
 import type { Client, Options as Options2, TDataShape } from './client';
 import { client } from './client.gen';
-import type { DeleteApiServicesByServiceIdData, DeleteApiServicesByServiceIdEnvironmentsByLabelData, DeleteApiServicesByServiceIdEnvironmentsByLabelResponses, DeleteApiServicesByServiceIdResponses, GetApiAuthMeData, GetApiAuthMeResponses, GetApiServicesByServiceIdData, GetApiServicesByServiceIdEnvironmentsByLabelLogsData, GetApiServicesByServiceIdEnvironmentsByLabelLogsResponses, GetApiServicesByServiceIdResourcesData, GetApiServicesByServiceIdResourcesResponses, GetApiServicesByServiceIdResponses, GetApiServicesData, GetApiServicesResponses, GetApiSetupStatusData, GetApiSetupStatusResponses, GetApiSystemRoutingData, GetApiSystemRoutingResponses, GetApiSystemStatsData, GetApiSystemStatsResponses, PatchApiServicesByServiceIdData, PatchApiServicesByServiceIdResponses, PostApiAuthLoginData, PostApiAuthLoginResponses, PostApiServicesByServiceIdDeploymentsData, PostApiServicesByServiceIdDeploymentsResponses, PostApiServicesByServiceIdDeploymentsRetryData, PostApiServicesByServiceIdDeploymentsRetryResponses, PostApiServicesByServiceIdEnvironmentsByLabelStartData, PostApiServicesByServiceIdEnvironmentsByLabelStartResponses, PostApiServicesByServiceIdEnvironmentsByLabelStopData, PostApiServicesByServiceIdEnvironmentsByLabelStopResponses, PostApiServicesByServiceIdSwitchData, PostApiServicesByServiceIdSwitchResponses, PostApiServicesData, PostApiServicesPreflightData, PostApiServicesPreflightResponses, PostApiServicesResponses, PostApiSetupInitializeData, PostApiSetupInitializeResponses, PostApiSystemRoutingReconcileData, PostApiSystemRoutingReconcileResponses } from './types.gen';
+import type { DeleteApiServicesByServiceIdData, DeleteApiServicesByServiceIdEnvironmentsByLabelData, DeleteApiServicesByServiceIdEnvironmentsByLabelResponses, DeleteApiServicesByServiceIdResponses, GetApiAuthMeData, GetApiAuthMeResponses, GetApiServicesByServiceIdData, GetApiServicesByServiceIdEnvironmentsByLabelLogsData, GetApiServicesByServiceIdEnvironmentsByLabelLogsResponses, GetApiServicesByServiceIdEnvironmentsByLabelReleaseSourceData, GetApiServicesByServiceIdEnvironmentsByLabelReleaseSourceResponses, GetApiServicesByServiceIdResourcesData, GetApiServicesByServiceIdResourcesResponses, GetApiServicesByServiceIdResponses, GetApiServicesData, GetApiServicesResponses, GetApiSetupStatusData, GetApiSetupStatusResponses, GetApiSystemRoutingData, GetApiSystemRoutingResponses, GetApiSystemStatsData, GetApiSystemStatsResponses, PatchApiServicesByServiceIdData, PatchApiServicesByServiceIdResponses, PostApiAuthLoginData, PostApiAuthLoginResponses, PostApiServicesByServiceIdDeploymentsData, PostApiServicesByServiceIdDeploymentsResponses, PostApiServicesByServiceIdDeploymentsRetryData, PostApiServicesByServiceIdDeploymentsRetryResponses, PostApiServicesByServiceIdEnvironmentsByLabelStartData, PostApiServicesByServiceIdEnvironmentsByLabelStartResponses, PostApiServicesByServiceIdEnvironmentsByLabelStopData, PostApiServicesByServiceIdEnvironmentsByLabelStopResponses, PostApiServicesByServiceIdSwitchData, PostApiServicesByServiceIdSwitchResponses, PostApiServicesData, PostApiServicesPreflightData, PostApiServicesPreflightResponses, PostApiServicesResponses, PostApiSetupInitializeData, PostApiSetupInitializeResponses, PostApiSystemRoutingReconcileData, PostApiSystemRoutingReconcileResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean> = Options2<TData, ThrowOnError> & {
     /**
@@ -117,7 +117,11 @@ export const postApiServicesByServiceIdEnvironmentsByLabelStart = <ThrowOnError 
 export const postApiServicesByServiceIdEnvironmentsByLabelStop = <ThrowOnError extends boolean = false>(options: Options<PostApiServicesByServiceIdEnvironmentsByLabelStopData, ThrowOnError>) => (options.client ?? client).post<PostApiServicesByServiceIdEnvironmentsByLabelStopResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/services/{serviceId}/environments/{label}/stop',
-    ...options
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 export const getApiServicesByServiceIdEnvironmentsByLabelLogs = <ThrowOnError extends boolean = false>(options: Options<GetApiServicesByServiceIdEnvironmentsByLabelLogsData, ThrowOnError>) => (options.client ?? client).get<GetApiServicesByServiceIdEnvironmentsByLabelLogsResponses, unknown, ThrowOnError>({
@@ -163,5 +167,11 @@ export const postApiSystemRoutingReconcile = <ThrowOnError extends boolean = fal
 export const getApiServicesByServiceIdResources = <ThrowOnError extends boolean = false>(options: Options<GetApiServicesByServiceIdResourcesData, ThrowOnError>) => (options.client ?? client).get<GetApiServicesByServiceIdResourcesResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/services/{serviceId}/resources',
+    ...options
+});
+
+export const getApiServicesByServiceIdEnvironmentsByLabelReleaseSource = <ThrowOnError extends boolean = false>(options: Options<GetApiServicesByServiceIdEnvironmentsByLabelReleaseSourceData, ThrowOnError>) => (options.client ?? client).get<GetApiServicesByServiceIdEnvironmentsByLabelReleaseSourceResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/services/{serviceId}/environments/{label}/release-source',
     ...options
 });
