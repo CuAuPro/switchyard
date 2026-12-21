@@ -21,13 +21,14 @@ The backend always listens on `4201`. Switchyard's own listening port is not con
 | --- | --- | --- |
 | `ROUTER_DOMAIN` | `localhost` | Public base domain, without scheme, port, or path. `apps.example.com` produces `console.apps.example.com`, `<app>.apps.example.com`, staging hosts, and slot hosts. Configure DNS for these names to reach Caddy. |
 | `ROUTER_CONSOLE_SUBDOMAIN` | `console` | Console hostname prefix. An empty value disables the generated console route. |
-| `ROUTER_HTTP_PORT` | Unset: HTTP disabled | Explicit host port for plain HTTP. For Compose, also include `docker-compose.http.yml`; setting the variable alone does not publish HTTP. Use a valid port such as `8080`. |
+| `ROUTER_BEHIND_PROXY` | `false` | Set `true` when Coolify or another proxy terminates public HTTPS. Caddy serves internal HTTP on `80`, public links stay HTTPS on `443`, and Caddy passes HTTPS forwarding headers to upstream apps. Use the proxy Compose override to avoid binding host `443`. |
+| `ROUTER_HTTP_PORT` | Unset: HTTP unpublished | Explicit host port for plain HTTP. For standalone HTTP include `docker-compose.http.yml`; behind an HTTPS proxy include `docker-compose.proxy.yml` instead. Setting the variable alone does not publish HTTP. Use a valid port such as `8080`. |
 | `CADDY_TLS_CERT_FILE` | Unset | Custom certificate path inside Caddy. Set together with the key path and add the corresponding read-only file mounts to Caddy. |
 | `CADDY_TLS_KEY_FILE` | Unset | Custom private-key path inside Caddy. Both TLS paths must be configured to use custom certificates. |
 
-With HTTP unset, routes and links use HTTPS on `443`, and Caddy's automatic HTTP redirects are disabled so it does not open a port-80 listener. Without custom certificates, Caddy manages certificates automatically. Public DNS and port `443` must reach Caddy for TLS-ALPN certificate issuance. Localhost names use Caddy's local CA; clients must trust that CA. Persist Caddy's data directory to retain certificates and keys.
+In standalone mode (`ROUTER_BEHIND_PROXY=false`), with HTTP unset, routes and links use HTTPS on `443`, and Caddy's automatic HTTP redirects are disabled so it does not open a port-80 listener. Without custom certificates, Caddy manages certificates automatically. Public DNS and port `443` must reach Caddy for TLS-ALPN certificate issuance. Localhost names use Caddy's local CA; clients must trust that CA. Persist Caddy's data directory to retain certificates and keys.
 
-With HTTP explicitly enabled and no custom certificate pair, generated app links/routes use HTTP. With custom certificates, app links use HTTPS and the console also has an HTTP route when HTTP is enabled.
+In standalone mode, with HTTP explicitly enabled and no custom certificate pair, generated app links/routes use HTTP. With custom certificates, app links use HTTPS and the console also has an HTTP route when HTTP is enabled.
 
 To opt in to HTTP:
 
@@ -42,7 +43,7 @@ docker compose -f docker-compose.yml -f docker-compose.http.yml up -d
 docker compose -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.http.yml up -d caddy
 ```
 
-HTTP is not published by either the base file or the development override. HTTPS uses `443`; the development override additionally publishes Caddy admin on `127.0.0.1:2019`.
+HTTP is not published by either the base file or the development override. In standalone mode HTTPS uses `443`; the development override additionally publishes Caddy admin on `127.0.0.1:2019`.
 
 ## Internal addresses
 
@@ -82,3 +83,9 @@ Switchyard's root `.env` configures Switchyard itself. Variables pasted/uploaded
 Uploaded Compose YAML may keep `env_file: .env`, `env_file: ./.env`, or the equivalent list/object syntax. Paste or upload that file separately in the slot environment variables editor. Switchyard uses those parsed variables for the reference, including background services that are not HTTP routes. It never reads the referenced path from the host or borrows Switchyard's own `.env`. The uploaded YAML is retained; only the generated deployment file replaces the reference with environment values. Uploaded values are literal, including dollar signs.
 
 Other env-file names/paths remain unsupported because the UI supplies one variable set per slot. Multiple distinct env files must be combined before upload. Existing explicit Compose `environment` values override the env-file values; routed services additionally receive Switchyard's slot runtime overrides as before. No supplied variables means an empty replacement set; Docker image defaults remain available. Inline builds, external extends/includes, and interpolated image tags still require a self-contained prebuilt deployment YAML.
+
+## Coolify and other HTTPS reverse proxies
+
+See [the Coolify deployment guide](coolify.md) for deployment through the UI and the three-domain setup. `ROUTER_BEHIND_PROXY=true` separates internal HTTP from public HTTPS. It does not publish a host port by itself. Use `docker-compose.proxy.yml` to replace the standalone `443:443` mapping with your explicitly selected HTTP port. Alternatively, when Coolify reaches Caddy over a shared Docker network, remove host mappings and target Caddy's internal `80` directly. Do not combine the standalone HTTP and proxy overrides.
+
+For Coolify's UI deployment, use the complete `docker-compose.coolify.yml` on its own. It explicitly enables proxy mode and declares the required `JWT_SECRET` / `ROUTER_DOMAIN` inputs; Coolify supplies the resource `.env`. No host HTTP port is required in that topology. See [the UI deployment steps](coolify.md#deploy-entirely-through-coolifys-ui).

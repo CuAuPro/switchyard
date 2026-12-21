@@ -1,0 +1,10 @@
+# HTTPS terminates at Coolify (or another upstream reverse proxy).
+# Set ROUTER_BEHIND_PROXY=true and ROUTER_HTTP_PORT=8910 in root .env.
+# docker compose -f docker-compose.yml -f docker-compose.proxy.yml up -d
+services:
+  caddy:
+    # Replace the standalone HTTPS binding; Coolify owns public 80/443.
+    ports: !override
+      - "${ROUTER_HTTP_PORT:?Set ROUTER_HTTP_PORT for the proxy upstream}:80"
+    expose:
+      - "80"

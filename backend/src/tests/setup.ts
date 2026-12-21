@@ -17,6 +17,7 @@ jest.mock('../config/env', () => ({
     routerTargetHost: 'http://localhost',
     routerDomain: 'localhost',
     routerHttpPort: 8080,
+    routerBehindProxy: false,
     healthUseContainerTargets: true,
     portRangeStart: 4100,
     portRangeEnd: 4700,

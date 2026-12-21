@@ -43,6 +43,7 @@ export const env = {
   dockerNetwork,
   routerTargetHost: (process.env.ROUTER_TARGET_HOST ?? 'http://localhost').replace(/\/$/, ''),
   routerDomain: (process.env.ROUTER_DOMAIN ?? 'localhost').replace(/^\./, ''),
+  routerBehindProxy: parseBoolean(process.env.ROUTER_BEHIND_PROXY, false),
   routerHttpPort: process.env.ROUTER_HTTP_PORT?.trim() ? Number(process.env.ROUTER_HTTP_PORT) : undefined,
   healthUseContainerTargets,
   portRangeStart: Number(process.env.PORT_RANGE_START ?? 4100),

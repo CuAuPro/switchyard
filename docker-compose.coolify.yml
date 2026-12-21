@@ -1,0 +1,76 @@
+# Standalone definition for Coolify's Docker Compose UI.
+# Paste this whole file, or select it as the Compose location for a Git resource.
+# Set JWT_SECRET and ROUTER_DOMAIN in Coolify Environment Variables.
+# Assign all public domains to caddy, internal port 80. No host ports required.
+
+x-logging: &app-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  switchyard:
+    image: cuaupro/switchyard:latest
+    restart: unless-stopped
+    depends_on:
+      caddy:
+        condition: service_healthy
+    # Coolify writes the resource's UI environment variables into this file.
+    env_file: .env
+    environment:
+      # References expose the two required inputs in Coolify's UI.
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in Coolify}
+      ROUTER_DOMAIN: ${ROUTER_DOMAIN:?Set ROUTER_DOMAIN in Coolify}
+      # This deployment deliberately puts TLS at the Coolify proxy.
+      ROUTER_BEHIND_PROXY: "true"
+    volumes:
+      - switchyard-data:/app/.switchyard/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      switchyard-net:
+        aliases:
+          - switchyard
+    logging: *app-logging
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4201/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    # Inline bootstrap: no repository checkout or external Caddyfile needed.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        printf '%s\n' '{' '  admin :2019' '}' > /tmp/Caddyfile
+        exec caddy run --resume --config /tmp/Caddyfile --adapter caddyfile
+    volumes:
+      - caddy-config:/config
+      - caddy-data:/data
+    expose:
+      - "80"
+    networks:
+      switchyard-net:
+        aliases:
+          - caddy
+    logging: *app-logging
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--quiet", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  switchyard-net:
+    name: ${DOCKER_NETWORK:-switchyard-net}
+
+volumes:
+  switchyard-data:
+  caddy-config:
+  caddy-data:

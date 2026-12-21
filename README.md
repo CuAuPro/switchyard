@@ -85,6 +85,12 @@ Open `http://localhost:4200`. The backend applies SQLite migrations when it star
   - Loads Switchyard settings with `env_file: .env`, without an overriding `environment` block. Use `.env.example` values for Docker and `.env.local` values for host development; both are templates for the single active `.env` file
   - Publishes only HTTPS on `443`. The development override additionally maps admin port `2019` to localhost. HTTP is disabled by default. To enable it, set `ROUTER_HTTP_PORT` in `.env` and include `-f docker-compose.http.yml` after the other Compose files. Without custom certificates, Caddy manages HTTPS certificates automatically; public domains must resolve to Caddy and allow access to port `443`.
 
+## Behind Coolify or another HTTPS proxy
+
+For deployment through Coolify's UI, paste the complete [`docker-compose.coolify.yml`](docker-compose.coolify.yml) and set `JWT_SECRET` and `ROUTER_DOMAIN` under Environment Variables. Assign the public domains to its Caddy service on internal port `80`; no host port or Compose overrides are needed.
+
+For a stack running separately from Coolify, set `ROUTER_BEHIND_PROXY=true` and an explicit `ROUTER_HTTP_PORT` such as `8910`, then run with `docker-compose.proxy.yml` after the base Compose file. This replaces host HTTPS with an HTTP upstream while public links remain HTTPS. Forward console, app, and staging hostnames to Switchyard's Caddy. See the [Coolify deployment guide](docs/coolify.md) for deployment through its UI.
+
 ## Build and Publish Images
 ```bash
 # combined production app image

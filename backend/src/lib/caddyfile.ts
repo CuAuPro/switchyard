@@ -11,8 +11,13 @@ const sanitizeHost = (name: string) => name.toLowerCase().replace(/[^a-z0-9-]/g,
 const ensureDomain = (value: string) => value.replace(/^\./, '') || 'localhost';
 const SLOT_A_LABEL = 'slot-a';
 const SLOT_B_LABEL = 'slot-b';
-const hasCustomTls = Boolean(env.caddyTlsCertFile && env.caddyTlsKeyFile);
-const useHttps = hasCustomTls || !env.routerHttpPort;
+const hasCustomTls = !env.routerBehindProxy && Boolean(env.caddyTlsCertFile && env.caddyTlsKeyFile);
+const useHttps = !env.routerBehindProxy && (hasCustomTls || !env.routerHttpPort);
+const useHttp = env.routerBehindProxy || Boolean(env.routerHttpPort);
+// The outer proxy terminates public HTTPS; Caddy receives internal HTTP.
+const forwardedHeaders = env.routerBehindProxy
+  ? '    header_up X-Forwarded-Proto https\n    header_up X-Forwarded-Port 443\n'
+  : '';
 const tlsDirective = hasCustomTls ? `  tls ${env.caddyTlsCertFile} ${env.caddyTlsKeyFile}\n` : '';
 
 const resolveProxyTarget = (environment: {
@@ -40,7 +45,7 @@ const buildHostBlock = (
   encode gzip
 ${tlsDirective}  reverse_proxy ${proxyTarget} {
     header_up X-Switchyard-Env ${environment.label}
-  }
+${forwardedHeaders}  }
 }
 `;
 };
@@ -69,9 +74,10 @@ export const publicHostSlug = (app: string, endpoint?: string) =>
   endpoint ? `${sanitizeHost(app)}--${sanitizeHost(endpoint)}` : sanitizeHost(app);
 
 export const publicUrl = (host: string) => {
-  const scheme = useHttps ? 'https' : 'http';
-  const port = useHttps ? 443 : env.routerHttpPort;
-  return `${scheme}://${host}${port && port !== (useHttps ? 443 : 80) ? `:${port}` : ''}`;
+  const publicHttps = env.routerBehindProxy || useHttps;
+  const scheme = publicHttps ? 'https' : 'http';
+  const port = publicHttps ? 443 : env.routerHttpPort;
+  return `${scheme}://${host}${port && port !== (publicHttps ? 443 : 80) ? `:${port}` : ''}`;
 };
 
 function slotRoutes(appName: string, slot: Slot, kind: PublicRoute['kind']) {
@@ -120,23 +126,23 @@ export const buildCaddyfileContents = async (override?: RouteOverride) => {
   encode gzip
   @api path /api/* /ws
   handle @api {
-    reverse_proxy ${consoleApiTarget}
+    reverse_proxy ${consoleApiTarget}${env.routerBehindProxy ? ` {\n${forwardedHeaders}    }` : ''}
   }
   handle {
-    reverse_proxy ${consoleTarget}
+    reverse_proxy ${consoleTarget}${env.routerBehindProxy ? ` {\n${forwardedHeaders}    }` : ''}
   }
 }
 `;
-    if (env.routerHttpPort) blocks.push(`http://${consoleHost} ${consoleHttpBlock}`);
+    if (useHttp) blocks.push(`http://${consoleHost} ${consoleHttpBlock}`);
     if (useHttps) {
       const consoleHttpsBlock = `{
   encode gzip
 ${tlsDirective}  @api path /api/* /ws
   handle @api {
-    reverse_proxy ${consoleApiTarget}
+    reverse_proxy ${consoleApiTarget}${env.routerBehindProxy ? ` {\n${forwardedHeaders}    }` : ''}
   }
   handle {
-    reverse_proxy ${consoleTarget}
+    reverse_proxy ${consoleTarget}${env.routerBehindProxy ? ` {\n${forwardedHeaders}    }` : ''}
   }
 }
 `;
@@ -150,7 +156,7 @@ ${tlsDirective}  @api path /api/* /ws
   return `# Switchyard routes
 # Revision: ${revision}
 ${globalBlock}
-${env.routerHttpPort ? `:80 {
+${useHttp ? `:80 {
   respond "Switchyard Caddy router is running (${revision})" 200
 }
 ` : ''}
