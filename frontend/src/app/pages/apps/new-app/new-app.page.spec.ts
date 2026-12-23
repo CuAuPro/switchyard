@@ -36,10 +36,10 @@ describe('Compose healthcheck selection', () => {
     fixture.detectChanges();
     const input = fixture.nativeElement.querySelector('input[name="hostname"]') as HTMLInputElement;
     expect(input.required).toBeTrue();
-    fixture.componentInstance.draft.hostname = 'ui.otk.example.com';
+    fixture.componentInstance.draft.hostname = 'ui.dashboard.example.com';
     fixture.componentInstance.draft.name = 'Frontend of App';
     await fixture.componentInstance.createApp();
-    expect(api.request).toHaveBeenCalledWith('/services/preflight', 'POST', jasmine.objectContaining({ hostname: 'ui.otk.example.com', name: 'Frontend of App' }));
+    expect(api.request).toHaveBeenCalledWith('/services/preflight', 'POST', jasmine.objectContaining({ hostname: 'ui.dashboard.example.com', name: 'Frontend of App' }));
   });
 
   it('locks the dropdown when Compose YAML contains an enabled healthcheck', async () => {

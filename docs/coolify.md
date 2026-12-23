@@ -31,13 +31,13 @@ Set each app’s full production hostname in Switchyard’s New app screen or Ap
 
 ## Forward the three domains
 
-For an app with production hostname `ui.otk.example.com` and console hostname `console.something.domain`, configure these three public HTTPS domains to use the **same Switchyard Caddy upstream**:
+For an app with production hostname `ui.dashboard.example.com` and console hostname `console.something.domain`, configure these three public HTTPS domains to use the **same Switchyard Caddy upstream**:
 
 | Public hostname | Switchyard destination |
 | --- | --- |
 | `console.something.domain` | Switchyard console, API, and WebSocket endpoint |
-| `ui.otk.example.com` | Current production slot |
-| `staging-ui.otk.example.com` | Current staging slot |
+| `ui.dashboard.example.com` | Current production slot |
+| `staging-ui.dashboard.example.com` | Current staging slot |
 
 Create matching DNS records pointing to the Coolify server. Keep each request's original Host header. Let Coolify terminate HTTPS and preserve WebSocket upgrades. Promotion changes Switchyard's internal route; it needs no Coolify route change.
 
@@ -45,7 +45,7 @@ Assign all three domains to the `caddy` service with HTTPS and internal target p
 
 See Coolify's [Domains](https://coolify.io/docs/core/networking/domains) and [Networking](https://coolify.io/docs/core/networking-in-coolify) documentation for the UI settings.
 
-Only those three domains need forwarding for console, production, and staging. If you also use Switchyard's direct slot links, forward `slot-a-ui.otk.example.com` and `slot-b-ui.otk.example.com` too. Additional apps need their own production/staging domains or a wildcard route and certificate covering them. Wildcard DNS alone does not create proxy routes.
+Only those three domains need forwarding for console, production, and staging. If you also use Switchyard's direct slot links, forward `slot-a-ui.dashboard.example.com` and `slot-b-ui.dashboard.example.com` too. Additional apps need their own production/staging domains or a wildcard route and certificate covering them. Wildcard DNS alone does not create proxy routes.
 
 ## Verify
 

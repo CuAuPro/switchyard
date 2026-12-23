@@ -2,7 +2,7 @@ import { hostnameFamily, normalizeHostname } from '../lib/hostnames.js';
 
 describe('independent hostnames', () => {
   it('normalizes names and supports local development', () => {
-    expect(normalizeHostname(' UI.OTK.Example.COM. ')).toBe('ui.otk.example.com');
+    expect(normalizeHostname(' UI.DASHBOARD.Example.COM. ')).toBe('ui.dashboard.example.com');
     expect(hostnameFamily('ui.localhost')).toEqual(['ui.localhost', 'staging-ui.localhost', 'slot-a-ui.localhost', 'slot-b-ui.localhost']);
   });
   it.each(['', 'https://ui.example.com', 'ui.example.com:443', '*.example.com', 'ui.example.com/path', '127.0.0.1', 'a..com', '-a.example', 'a-.example', 'a b.example'])('rejects %s', host => {
@@ -29,13 +29,13 @@ describe('hostname routing changes', () => {
     jest.doMock('../db/services', () => ({ listServicesWithEnvironments: () => records }));
     return jest.requireActual('../lib/caddyfile');
   }
-  beforeEach(() => { records = [app('otk', 'ui.otk.example.com'), app('other', 'api.other-project.net')]; });
+  beforeEach(() => { records = [app('dashboard', 'ui.dashboard.example.com'), app('other', 'api.other-project.net')]; });
   afterEach(() => jest.restoreAllMocks());
 
   it('routes unrelated app domains and an independent console hostname', async () => {
     const { buildCaddyfileContents } = await router();
     const contents = await buildCaddyfileContents();
-    for (const host of ['console.internal.example.org', 'ui.otk.example.com', 'staging-ui.otk.example.com', 'api.other-project.net']) expect(contents).toContain(`http://${host}`);
+    for (const host of ['console.internal.example.org', 'ui.dashboard.example.com', 'staging-ui.dashboard.example.com', 'api.other-project.net']) expect(contents).toContain(`http://${host}`);
   });
   it('keeps unconfigured existing apps unrouted and supports multi-service Compose hostnames', async () => {
     records = [app('legacy', null), app('compose', 'ui.project.example.com', ['web', 'api'])];
@@ -47,7 +47,7 @@ describe('hostname routing changes', () => {
   });
   it('rejects collisions with console, app, derived slot, and Compose service routes', async () => {
     const { assertHostnameAvailable } = await router();
-    for (const hostname of ['console.internal.example.org', 'ui.otk.example.com', 'staging-ui.otk.example.com', 'slot-a-ui.otk.example.com']) {
+    for (const hostname of ['console.internal.example.org', 'ui.dashboard.example.com', 'staging-ui.dashboard.example.com', 'slot-a-ui.dashboard.example.com']) {
       expect(() => assertHostnameAvailable(app('new', hostname))).toThrow('already used');
     }
     records.push(app('compose', 'ui.project.example.com', ['web', 'api']));
@@ -67,11 +67,11 @@ describe('hostname routing changes', () => {
     });
     const commit = jest.fn(() => { records[0].hostname = 'ui.new-project.net'; });
     const environments = records[0].environments.map(slot => ({ ...slot, metadata: { ...slot.metadata, appPort: 9090 } }));
-    await applyHostnameChange('otk', 'ui.new-project.net', commit, environments);
+    await applyHostnameChange('dashboard', 'ui.new-project.net', commit, environments);
     expect(commit).toHaveBeenCalledTimes(1);
     expect(bodies[0]).toContain('http://ui.new-project.net');
     expect(bodies[0]).toContain('reverse_proxy http://slot-a:9090');
-    expect(bodies[0]).not.toContain('http://ui.otk.example.com');
+    expect(bodies[0]).not.toContain('http://ui.dashboard.example.com');
   });
   it.each(['load rejection', 'confirmation mismatch', 'database failure'])('restores previous routing after %s', async failure => {
     const { applyHostnameChange } = await router();
@@ -88,9 +88,9 @@ describe('hostname routing changes', () => {
       return new Response(JSON.stringify(loads === 1 && failure === 'confirmation mismatch' ? {} : loaded));
     });
     const commit = jest.fn(() => { if (failure === 'database failure') throw new Error('Database failed'); });
-    await expect(applyHostnameChange('otk', 'ui.new-project.net', commit)).rejects.toThrow();
+    await expect(applyHostnameChange('dashboard', 'ui.new-project.net', commit)).rejects.toThrow();
     expect(commit).toHaveBeenCalledTimes(failure === 'database failure' ? 1 : 0);
-    expect(records[0].hostname).toBe('ui.otk.example.com');
-    expect(bodies[bodies.length - 1]).toContain('http://ui.otk.example.com');
+    expect(records[0].hostname).toBe('ui.dashboard.example.com');
+    expect(bodies[bodies.length - 1]).toContain('http://ui.dashboard.example.com');
   });
 });

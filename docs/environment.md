@@ -91,9 +91,9 @@ For Coolify's UI deployment, use the complete `docker-compose.coolify.yml` on it
 
 ## App hostnames
 
-Each app requires a full production `hostname` when created, such as `ui.otk.example.com`; its display name can be `Frontend of App`. The label is preserved as typed, while Switchyard derives a separate stable Docker/Compose identifier such as `frontend-of-app`. Configure other apps independently, such as `api.other-project.net`. No global app domain or console-subdomain setting is used.
+Each app requires a full production `hostname` when created, such as `ui.dashboard.example.com`; its display name can be `Frontend of App`. The label is preserved as typed, while Switchyard derives a separate stable Docker/Compose identifier such as `frontend-of-app`. Configure other apps independently, such as `api.other-project.net`. No global app domain or console-subdomain setting is used.
 
-Switchyard derives `staging-ui.otk.example.com`, `slot-a-ui.otk.example.com`, and `slot-b-ui.otk.example.com`. For Compose with multiple routed services, the first label gains the service name: `ui--web.otk.example.com`, with the same staging/slot prefixes. All generated addresses must be valid and distinct from other apps and the console. Local names such as `ui.localhost` are supported.
+Switchyard derives `staging-ui.dashboard.example.com`, `slot-a-ui.dashboard.example.com`, and `slot-b-ui.dashboard.example.com`. For Compose with multiple routed services, the first label gains the service name: `ui--web.dashboard.example.com`, with the same staging/slot prefixes. All generated addresses must be valid and distinct from other apps and the console. Local names such as `ui.localhost` are supported.
 
 Change an app hostname in App settings. The proposed production/staging addresses are shown before saving. Saving confirms Caddy's new routes before storing the change and does not restart containers. A rejected or unconfirmed update retains the previous saved hostname and attempts to restore its routes. Add the new DNS records and Coolify domains before switching; saving does not configure your DNS provider or Coolify.
 

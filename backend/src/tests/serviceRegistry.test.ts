@@ -58,8 +58,8 @@ describe('release workflow', () => {
 
   it('requires valid, independent hostnames and rejects console/derived-route conflicts', async () => {
     const actor = createFirstAdmin({ email: 'admin@example.test', name: 'Admin', passwordHash: 'unused' })!;
-    await registerService({ ...workload, hostname: 'ui.otk.example.com' }, actor);
-    expect(() => previewService({ ...workload, name: 'other', hostname: 'staging-ui.otk.example.com' })).toThrow('already used');
+    await registerService({ ...workload, hostname: 'ui.dashboard.example.com' }, actor);
+    expect(() => previewService({ ...workload, name: 'other', hostname: 'staging-ui.dashboard.example.com' })).toThrow('already used');
     expect(() => previewService({ ...workload, name: 'other', hostname: 'console.localhost' })).toThrow('already used');
     expect(() => previewService({ ...workload, name: 'other', hostname: 'https://other.example.com' })).toThrow('valid hostname');
     const other = await registerService({ ...workload, name: 'other', hostname: 'api.other-project.net' }, actor);

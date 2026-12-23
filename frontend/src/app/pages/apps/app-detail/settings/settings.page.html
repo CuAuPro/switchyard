@@ -12,7 +12,7 @@
     <section class="settings-section">
       <h3 id="general-settings-title">General</h3>
       <label>Production hostname
-        <input name="hostname" [(ngModel)]="settings.hostname" placeholder="ui.otk.example.com" required maxlength="253" autocomplete="off" />
+        <input name="hostname" [(ngModel)]="settings.hostname" placeholder="ui.dashboard.example.com" required maxlength="253" autocomplete="off" />
       </label>
       @for (route of hostnamePreview; track route.production) {
         <p class="subdued">Production: {{ route.production }} · Staging: {{ route.staging }}</p>
